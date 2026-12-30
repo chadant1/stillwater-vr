@@ -1,0 +1,95 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace Stillwater
+{
+    /// Editor-only automated player. "shots" photographs the level; "run" plays it start to finish; "loud" checks that being careless gets you killed.
+    public class Playtest : MonoBehaviour
+    {
+        public string mode, only; string dir; PlayerRig P; DesktopDriver D; Director R; Dredged B; LevelMap L; float t0; int fails;
+        void Log(string s) => Debug.Log($"[SW] {mode} t={Time.time - t0:0.0} {s}");
+        void Check(string what, bool ok) { if (!ok) fails++; Log((ok ? "PASS " : "FAIL ") + what); }
+        IEnumerator Start()
+        {
+            Time.captureDeltaTime = mode == "shots" ? 1f / 72 : 1f / 48; Random.InitState(5); dir = Path.GetFullPath("../shots"); Directory.CreateDirectory(dir); yield return null; yield return null; P = PlayerRig.I; D = P.desk; D.scripted = true; if (mode != "shots") FindFirstObjectByType<WaterMirror>().enabled = false; R = Director.I; B = Dredged.I; L = LevelMap.I; t0 = Time.time; B.Hunts += w => Log($"HUNT: {w}, player {P.HeadPos}, surge {R.Surging}");
+            IEnumerator run = mode == "shots" ? Shots() : mode == "loud" ? Loud() : mode == "a" ? PartA() : mode == "b" ? PartB() : mode == "c" ? PartC() : Run(); 
+            while (true) { object c; try { if (!run.MoveNext()) break; c = run.Current; } catch (System.Exception e) { Debug.LogException(e); fails++; Log("FAIL exception " + e.Message); break; } yield return c; }
+            Log(fails == 0 ? "RESULT PASS" : "RESULT FAIL " + fails); EditorApplication.Exit(fails == 0 ? 0 : 1);
+        }
+        void Snap(string n, int w = 1200, int h = 900) { var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, 4); var c = P.cam; c.targetTexture = rt; c.Render(); c.targetTexture = null; var a = RenderTexture.active; RenderTexture.active = rt; var t = new Texture2D(w, h, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply(); File.WriteAllBytes($"{dir}/{n}.png", t.EncodeToPNG()); RenderTexture.active = a; RenderTexture.ReleaseTemporary(rt); DestroyImmediate(t); }
+        static IEnumerator W(float s) { float t = 0; while (t < s) { t += Time.deltaTime; yield return null; } }
+        void Stand(float x, float z, float yaw, float pitch = 0) { P.Place(new Vector3(x, 0, z), yaw); D.pitch = pitch; }
+        IEnumerator Shots()
+        {
+            bool Want(string n) => string.IsNullOrEmpty(only) || only.Contains(n); P.frozen = true; yield return W(3); if (!string.IsNullOrEmpty(only)) R.beat = 4;
+            if (Want("a")) { D.pitch = 12; Snap("a_entry"); }
+            if (Want("b")) { Stand(0, 12.6f, 180); B.Warp(new Vector3(.55f, 0, 4.1f), 20); B.Startle(new Vector3(.2f, .6f, 9), 9); yield return W(1.5f); Snap("b_reveal"); }
+            if (Want("c")) { R.beat = 4; Stand(-11.5f, 9.6f, 180, 6); B.Warp(new Vector3(-11.4f, 0, 4.2f), 0); B.Startle(new Vector3(-11, 0, 9), 9); D.ToggleLantern(); yield return W(1.6f); Snap("c_gallery"); D.ToggleLantern(); yield return W(1); }
+            if (Want("d")) { Stand(-13.4f, 3.6f, 215, 8); B.Warp(new Vector3(3, 0, 0), 0); yield return W(1.2f); Snap("d_ledge"); }
+            if (Want("e")) { Stand(-15.05f, 1.5f, 90, 0); B.Warp(new Vector3(-13.6f, 0, 1.4f), 275); Lantern.I.SetStop(1); B.alert = .1f; B.ListenHere(P.HeadPos, 9); yield return W(3.4f); D.pitch = 8; yield return null; yield return null; Snap("e_listening"); Lantern.I.SetStop(0); }
+            if (Want("f")) { Stand(-5.6f, 2.8f, 115, 4); B.Warp(new Vector3(1.6f, 0, 1.2f), 270); B.Startle(new Vector3(-3, 0, 2), 9); D.move = new Vector2(0, 0); while (R.Omen < .15f) yield return null; yield return W(.25f); Snap("f_lightning"); while (!R.Surging) yield return null; yield return W(2.5f); Snap("g_surge"); yield return W(7); }
+            if (Want("h")) { Stand(0, -12.85f, 180, 10); yield return W(.6f); D.reach = true; for (float t = 0; t < 1.6f; t += Time.deltaTime) { D.reachAngle += Time.deltaTime * 40; yield return null; } Snap("h_valve"); D.reach = false; yield return W(.5f); }
+            if (Want("i")) { Stand(-9.6f, 7.4f, 230, 24); D.plumb = true; yield return W(3f); Snap("i_plumb"); D.plumb = false; yield return W(1.2f); }
+            if (Want("j")) { Stand(-2.4f, 1.6f, 120, 30); R.valveOpen = true; foreach (var s in R.sleepers) s.gameObject.SetActive(true); typeof(Director).GetField("drainY", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(R, -.39f); yield return W(3); Stand(-1.4f, -.9f, 270, 38); yield return W(4); Snap("j_sleeper"); }
+            if (Want("k")) { L.gateClosed = false; Stand(11.4f, 1.7f, 232, 2); B.Warp(new Vector3(8.4f, 0, 0f), 60); B.state = Dredged.S.Hunt; B.chase = true; yield return W(2.6f); Snap("k_chase"); B.chase = false; }
+            if (Want("l")) { B.Warp(new Vector3(0, 0, 0), 0); Stand(18.1f, 9, 90, 10); yield return W(1); Snap("l_beacon"); }
+            if (Want("m")) { R.valveOpen = false; Stand(-11.5f, 0, 0, 0); P.frozen = false; B.Warp(new Vector3(-11.5f, 0, .5f), 180); yield return W(.85f); Snap("m_grab"); }
+            if (Want("n")) { yield return W(6); P.frozen = true; Stand(-9.4f, 2.6f, 200, 34); D.move = new Vector2(0, 1); P.frozen = false; yield return W(.9f); Snap("n_ripples"); D.move = Vector2.zero; }
+        }
+        // ---------------------------------------------------------------- a careful human, more or less
+        IEnumerator Go(Vector3 to, float sp, bool wait = false, float tol = .3f)
+        {
+            var path = new System.Collections.Generic.List<Vector3>(); PathGrid.Find(P.HeadPos, to, .3f, path); path.Add(to); int i = 0; float tm = 0;
+            while (i < path.Count && tm < 90)
+            {
+                Vector3 d = path[i] - P.HeadPos; d.y = 0; if (d.magnitude < tol) { i++; continue; } D.yaw = Mathf.MoveTowardsAngle(D.yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 200 * Time.deltaTime); float bd = Vector3.Distance(B.transform.position, P.HeadPos);
+                bool hold = !wait ? false : bd < 4f && !R.Surging && L.Sight(B.transform.position, P.HeadPos); if (wait && bd < 5 && Lantern.I.closed < .5f) Lantern.I.SetStop(2); else if (wait && bd > 6.5f && Lantern.I.closed > .5f) Lantern.I.SetStop(0); D.crouch = L.Ceil(P.HeadPos + d.normalized * .4f) < 1.0f; D.speed = sp; D.move = hold ? Vector2.zero : new Vector2(0, Mathf.Clamp01(1.2f - Mathf.Abs(Mathf.DeltaAngle(D.yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg)) / 60)); if (!hold) tm += Time.deltaTime; if (R.deaths > dw) { dw = R.deaths; D.move = Vector2.zero; Log("died during move, trace " + B.Trace); yield return W(6); yield break; } yield return null;
+            }
+            D.move = Vector2.zero; D.crouch = false; if (tm >= 90) { Check("reach " + to, false); }
+        }
+        int dw;
+        IEnumerator Fresh() { while (R.Surging) yield return null; while (!R.Surging) yield return null; }      // a whole downpour, not the last seconds of one
+        IEnumerator Touch(Vector3 at) { Vector3 d = at - P.HeadPos; D.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; D.reachTarget = at; D.reach = true; yield return W(2.2f); D.reach = false; yield return W(.3f); }
+        // whole level in one go, or any third of it on its own so the thirds can run side by side
+        IEnumerator Run() { yield return PartA(); yield return PartB(); yield return PartC(); }
+        IEnumerator PartA()
+        {
+            Check("starts on dry ledge", P.OnLedge && Mathf.Abs(P.transform.position.y - .3f) < .02f); Check("quiet when still", P.Emission < .02f); yield return W(6); Check("creature reacts to drips in beat 1", R.beat == 1 && B.state == Dredged.S.Patrol);
+            yield return Go(new Vector3(0, 0, 14.5f), .4f); yield return Touch(Marker.All.Find(m => m.spawnYaw == 180 && m.transform.position.z > 0).transform.position); Check("entry mark logs", Marker.All.Exists(m => m.logged));
+            yield return Go(new Vector3(-1, 0, 10.2f), .35f); Check("knee-deep hall", P.Depth > .35f && P.Depth < .6f); Check("slow wade is quiet", P.Emission < .35f);
+            yield return Go(new Vector3(-9.6f, 0, 10f), .4f); D.plumb = true; yield return W(4); Check("plumb line finds bottom", PlumbLine.I.lastSounding > .3f && PlumbLine.I.lastSounding < .7f); D.plumb = false; yield return W(1.2f); 
+            yield return Go(new Vector3(-12.1f, 0, 7.9f), .4f, true); yield return Go(new Vector3(-13.2f, 0, 3.4f), .45f, true); yield return Go(new Vector3(-14.9f, 0, 1.5f), .45f, true, .2f); Check("on the hiding ledge", P.OnLedge); Check("beat 3 running", R.beat >= 3);
+            yield return Touch(Marker.All.Find(m => m.spawnYaw == 90).transform.position); D.yaw = 90; Lantern.I.SetStop(2); B.Closest = 99; float t = 0; while (t < 100 && R.beat == 3) { t += Time.deltaTime; yield return null; } Log($"passed at {B.Closest:0.00} m, alert {B.alert:0.00}, state {B.state}"); Check("it passes within 1.9 m", B.Closest < 1.9f); Check("survived the freeze", R.deaths == 0);
+        }
+        IEnumerator PartB()
+        {
+            if (mode == "b") { yield return W(1); Stand(-14.9f, 1.5f, 90); R.beat = 4; yield return W(8); }
+            yield return W(6); Lantern.I.SetStop(0); while (!R.Surging) yield return null; yield return Go(new Vector3(-7f, 0, -3.2f), 1f, false); Log("deaths " + R.deaths + " alert " + B.alert.ToString("0.00")); 
+            for (int tries = 0; tries < 6 && L.ZoneOf(P.HeadPos) != Zone.Sluice; tries++) { yield return Fresh(); yield return W(.3f); yield return Go(new Vector3(0, 0, -9.5f), 1f, false); }
+            Check("crossed to the sluice under cover of rain", L.ZoneOf(P.HeadPos) == Zone.Sluice); yield return Go(new Vector3(0, 0, -12.95f), .35f, false, .15f); D.yaw = 180; yield return Touch(Marker.All.Find(m => m.transform.position.z < -10).transform.position);
+            float t = 0; int d0 = R.deaths; while (!R.valve.open && t < 260) { t += Time.deltaTime; if (L.ZoneOf(P.HeadPos) != Zone.Sluice && R.deaths == d0) { D.reach = false; Log("walking back to the wheel"); yield return Fresh(); yield return Go(new Vector3(0, 0, -9.5f), 1f, false); yield return Go(new Vector3(0, 0, -12.95f), .35f, false, .15f); d0 = R.deaths; continue; } if (R.deaths > d0) { d0 = R.deaths; dw = d0; D.reach = false; Log("caught at the wheel at progress " + R.valve.Progress.ToString("0.00")); yield return W(6); yield return Go(new Vector3(0, 0, -12.95f), .35f, false, .15f); } D.yaw = 180; D.reach = R.Surging; if (D.reach) D.reachAngle += Time.deltaTime * 78; yield return null; } D.reach = false; Check("wheel opened, only during surges", R.valve.open); Log($"wheel took {t:0} s, deaths {R.deaths}, water {L.waterY:0.00}");
+        }
+        IEnumerator PartC()
+        {
+            if (mode == "c") { yield return W(1); Stand(0, -12.95f, 180); R.beat = 5; yield return W(1); R.valve.turned = 719; D.reach = true; for (float q = 0; q < 1.5f; q += Time.deltaTime) { D.reachAngle += Time.deltaTime * 78; yield return null; } D.reach = false; }
+            yield return W(9); Check("exit grate raised", !L.gateClosed); while (!R.Surging) yield return null; yield return W(.4f); yield return Go(new Vector3(5.2f, 0, -1.2f), 1f); 
+            for (int k = 0; k < 6 && P.HeadPos.x < 17.6f; k++) { if (R.deaths > dw) { dw = R.deaths; yield return W(6); } yield return Go(new Vector3(18.35f, 0, 9f), 1f, false, .25f); if (P.HeadPos.x < 17.6f) while (!R.Surging) yield return null; }
+            Check("reached the beacon", P.HeadPos.x > 17.6f); Log($"creature at {B.transform.position} {B.state}"); Check("chase happened", R.beat == 6); yield return W(5); Check("creature could not follow", B.transform.position.x < 17.4f && P.frozen == false); Log($"now {B.state} at {B.transform.position}");
+            yield return Touch(Marker.All.Find(m => m.final).transform.position); float t = 0; while (R.Ended != "complete" && t < 25) { t += Time.deltaTime; yield return null; } Check("ending plays", R.Ended == "complete"); Log($"total deaths {R.deaths}, surges {R.surges}, trace {B.Trace}, haptics {PlayerRig.PulseLog:0.0}, sounds {Sfx.Log.Count}");
+        }
+        IEnumerator Loud()
+        {   // someone who never read the sign
+            yield return W(4); yield return Go(new Vector3(-1, 0, 10.2f), 1f); yield return Go(new Vector3(-9.6f, 0, 10f), 1f); yield return Go(new Vector3(-9.4f, 0, 5f), 1f); float peak = 0, t = 0; while (R.deaths == 0 && t < 90) { t += Time.deltaTime; D.yaw += Time.deltaTime * 60; D.move = new Vector2(0, 1); D.speed = 1; peak = Mathf.Max(peak, B.alert); yield return null; } Log($"alert peak {peak:0.00}, deaths {R.deaths} after {t:0} s, trace {B.Trace}"); Check("thrashing about gets you killed", R.deaths == 1); D.move = Vector2.zero; yield return W(7); Check("wakes at last mark, able to move", !P.frozen && P.OnLedge); Check("water restored", L.waterY < .4f);
+            // stepping in the sinkhole
+            P.frozen = false; B.Warp(new Vector3(0, 0, 0), 0); Stand(-11.4f, 8.6f, 180); yield return W(1); float low = 9; D.move = new Vector2(0, 1); D.speed = .6f; for (t = 0; t < 3; t += Time.deltaTime) { low = Mathf.Min(low, P.transform.position.y); yield return null; } D.move = Vector2.zero; Log($"sinkhole floor {low:0.00}, eye above water {P.HeadPos.y - L.waterY:0.00}"); Check("sinkhole drops you", low < -1.1f); Check("eyes stay above water", P.HeadPos.y > L.waterY);
+            // a decoy pulls it away from you
+            B.Warp(new Vector3(-9.5f, 0, -3.4f), 0); R.beat = 4; Stand(-11.4f, 8.6f, 180, -8); B.alert = 0; D.Throw(); yield return W(1.6f); Log($"decoy: creature heard {B.lastHeard}, player at {P.HeadPos}, alert {B.alert:0.00}"); Check("stone thrown", StonePouch.I.count == 5); Check("it goes to the splash, not to you", B.alert > .15f && B.lastHeard.z < 7.5f);
+            // dunk the lantern
+            Stand(3, -1, 0); D.crouch = true; yield return W(2); Check("crouching waist-deep drowns the chest lantern", !Lantern.I.lit); D.crouch = false; yield return W(1.5f);
+        }
+    }
+}
+#endif
