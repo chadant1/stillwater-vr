@@ -4,7 +4,7 @@ A stealth-horror level for Meta Quest 3. Something blind lives in the flooded os
 
 ![It listens at your eye level](Screenshots/e_listening.png)
 
-> **Early build, only briefly tested on a headset.** It runs on Quest 3, at about 70 of 72 fps so far. An automated player finishes the level in the Unity editor, but a full playthrough on a headset is not confirmed yet. The download is still 0.1.1; the easier mode below is in the code here and will be in the next one, 0.2.0. Please [open an issue](../../issues) and say how it runs.
+> **Early build, only briefly tested on a headset.** It runs on Quest 3, at about 70 of 72 fps so far. An automated player finishes the level in the Unity editor, but a full playthrough on a headset is not confirmed yet. Please [open an issue](../../issues) and say how it runs.
 
 ## Play it
 
