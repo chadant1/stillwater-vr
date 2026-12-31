@@ -1,6 +1,8 @@
-# Stillwater: The Bone Cisterns
+# Stillwater
 
-A playable build of Section 2. This file records what changed from the original concept and why.
+Playable builds of Section 2, the Bone Cisterns, and Section 3, the Drowned Nave. This file records what changed from the original concept and why.
+
+# Section 2: The Bone Cisterns
 
 ## Rules the player learns
 
@@ -54,3 +56,46 @@ It is a layer on top, not a second tuning. `Forewarning.cs` only reads where the
 | Easier mode: when it starts to rattle, and when it counts as close | `near` and `close` on `Forewarning` in the scene |
 | Wheel turns needed | `Valve.total` in the scene, in degrees |
 | Level shape | `rooms()` in `Tools/gen/gen_level.py` |
+
+# Section 3: The Drowned Nave
+
+## What the concept asked for
+
+Chest-deep water, the lantern held overhead in one hand, a low ceiling that makes you crouch, and something gliding round your legs.
+
+## Rules the player learns
+
+1. The lantern drowns at your chest. A dipped lamp spits for 0.8 seconds first, so a slip is not a punishment.
+2. The Sexton swims. You see a pale shape under the surface, and candles go out along its path.
+3. If you stand still it brushes past and leaves. It never takes someone who does not move.
+4. It cannot leave deep water. Tombs, the porch and the choir steps are safe.
+
+## Added to the concept
+
+| Added | Why |
+|---|---|
+| Two bells that open the gate | Hauling a rope needs both hands, so you must give up the lantern you have been protecting. |
+| Brass hooks | Somewhere to leave the lantern, and a light to find your way back to. |
+| The organ | It takes the storm's place: every 33 seconds it covers your noise for 8.6 seconds, after an audible breath in. |
+| Floating candles | They show where a creature you cannot see is swimming. |
+| The congregation | Shrouded figures in the pews. They only move while you are not looking. |
+| The fallen bell | Hit it with a pebble and the creature goes to look. |
+
+## The six beats
+
+1. **Porch.** Dry steps, and candles in a line down the nave.
+2. **Down the nave.** The candles go out one after another, towards you.
+3. **North bell.** Hang the lantern, haul the rope, get onto the tomb.
+4. **They turned round.** The congregation now faces you.
+5. **South bell.** Through the low gap, crouched.
+6. **The gate.** It rises, and the Sexton stops pretending. Run for the choir.
+
+## Tuning values
+
+| What | Where |
+|---|---|
+| Organ period and length | `NaveDirector` in the scene |
+| How well it hears, its speed in each state | `Sexton.cs` |
+| How much rope to haul, and how loud | `BellRope.cs` |
+| How long a dipped lamp lasts | `wetT` in `Lantern.cs` |
+| Level shape, tombs and steps | `rooms()`, `TOMBS` and `stair()` in `Tools/gen/gen_nave.py` |

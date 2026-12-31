@@ -8,6 +8,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/BoneCisterns.unity
     guid: 66bba5567325c1c4e85501494d9c710a
+  - enabled: 1
+    path: Assets/Scenes/DrownedNave.unity
+    guid: 930f95519c873034a8551d71d4d593cc
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: ba42062a8e32d1e4bada6b557316f3fc, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: b075b8b8814c1c241860c7ba65a603c2, type: 2}

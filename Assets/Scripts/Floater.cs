@@ -46,7 +46,7 @@ namespace Stillwater
         void Push(PlayerRig P, float dt)
         {
             Vector3 p = transform.position; Shove(P.HeadPos, radius + .24f, P.Speed, dt); for (int i = 0; i < 2; i++) { Vector3 h = P.hands[i].position; if (Mathf.Abs(h.y - p.y) < .13f + radius * .3f) { Vector3 d = p - h; d.y = 0; if (d.magnitude < radius + .07f) { Vector3 v = P.HandVel[i]; v.y = 0; vel = Vector3.Lerp(vel, v, dt * 14); P.Rumble(i, .12f + v.magnitude * .2f); } } }
-            if (Dredged.I && Dredged.I.isActiveAndEnabled) if (Shove(Dredged.I.transform.position, radius + .32f, Dredged.I.Speed, dt)) beastT = Time.time;
+            if (Threat.Now && Threat.Now.isActiveAndEnabled) if (Shove(Threat.Now.transform.position, radius + .32f, Threat.Now.Speed, dt)) beastT = Time.time;
         }
         bool Shove(Vector3 c, float r, float sp, float dt) { Vector3 d = transform.position - c; d.y = 0; float m = d.magnitude; if (m < r && m > .001f) { vel += d / m * ((r - m) * 7 + sp * 1.2f) * dt * 4; return true; } return false; }
         void Knock(Vector3 p, float k) { if (Time.time < quiet || k < .06f) return; quiet = Time.time + .18f; Sfx.I.Play(knock, p, Mathf.Clamp01(k * .9f)); if (Time.time - beastT > 4) NoiseBus.Emit(p, Mathf.Clamp01(k * loud * 1.5f)); }     // it knows the sound of its own wake

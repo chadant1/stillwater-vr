@@ -4,18 +4,18 @@ using UnityEngine;
 namespace Stillwater
 {
     /// Blind. Hunts by sound, moved water and warmth. It goes where it last heard you, never where you are.
-    public class Dredged : MonoBehaviour
+    public class Dredged : Threat
     {
         public enum S { Patrol, Investigate, Listen, Hunt, Grab, Jammed, Dormant }
         public static Dredged I;
         public Transform[] bones; public Vector3[] heads, tails; public Transform model; public Renderer[] skins;
         public bool sleeper;
-        public S state = S.Patrol; public float alert, floorAlert; public float speedMul = 1; public Vector3 lastHeard; public float Speed { get; private set; }
-        public Vector3 HeadPos => bones[4].position; public bool chase;
+        public S state = S.Patrol; public float alert, floorAlert; public float speedMul = 1; public Vector3 lastHeard;
+        public override Vector3 HeadPos => bones[4].position; public bool chase; public override bool Warns => !chase && state != S.Grab && state != S.Jammed && state != S.Dormant;
         readonly List<Vector3> path = new List<Vector3>(); readonly Queue<Vector3> script = new Queue<Vector3>(); int pi; Vector3 goal; float repath, timer, clickT, stepT, moanT, pauseT, mimicT = -1, grabT; AudioClip mimic; Vector3 vel; float yaw;
         AudioSource breath; public string Trace = ""; public System.Action<string> Hunts; float ph, sink, sinkT, lean, look, jaw, jawT, twitch, twitchT; Vector3 lookAt; readonly Vector3[] hand = new Vector3[2]; float reach; public float Closest = 99; float shiver, rise;
 
-        void Awake() { if (!sleeper) I = this; for (int i = 0; i < 2; i++) hand[i] = transform.position; yaw = transform.eulerAngles.y; }
+        void Awake() { if (!sleeper) { I = this; Now = this; } for (int i = 0; i < 2; i++) hand[i] = transform.position; yaw = transform.eulerAngles.y; }
         void OnEnable() { if (!sleeper) NoiseBus.Heard += Hear; } void OnDisable() { NoiseBus.Heard -= Hear; }
         void Start()
         {
@@ -28,7 +28,7 @@ namespace Stillwater
         public bool Scripted => script.Count > 0;
         public void ListenHere(Vector3 p, float t) { lastHeard = p; lookAt = p; EnterListen(t); }
         public void Startle(Vector3 p, float t = 2.2f) { if (state != S.Patrol) return; pauseT = t; lookAt = p; twitchT = 0; if (Random.value < .6f) Click(); }
-        public void Mimic(AudioClip c, float delay) { mimic = c; mimicT = delay; }
+        public override void Mimic(AudioClip c, float delay) { mimic = c; mimicT = delay; }
 
         void Hear(Vector3 p, float loud, bool player)
         {

@@ -18,6 +18,8 @@ Shader "Stillwater/Water"
             #include "SWCommon.hlsl"
             TEXTURE2D(_SW_WaterN); SAMPLER(sampler_SW_WaterN);
             TEXTURE2D(_SW_Mirror); SAMPLER(sampler_SW_Mirror); float4x4 _SW_MirrorVP; float _SW_MirrorOn;
+            float _SW_LampCap;      // the nave: a lamp held a hand above the water should burn in it, not bleach it
+            float4 _SW_Ghost[4]; float _SW_GhostOn;      // something long just under the surface: neck to tail, w = half width
             struct A { float4 p : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct V { float4 p : SV_POSITION; float3 wp : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
             V vert(A i)
@@ -45,8 +47,19 @@ Shader "Stillwater/Water"
                 half nv = saturate(dot(N, V)), F = 0.055 + 0.945 * pow(1 - nv, 3.6);
                 half depth = max(_SW_WaterY - map.r, 0);
                 half op = 1 - exp(-depth * 4.2 / max(abs(V.y), 0.25));
+                UNITY_BRANCH if (_SW_GhostOn > 0.01)
+                {   // the murk is thinner over it, so a lantern held above finds it
+                    float3 down = -V; half m = 0;
+                    [unroll] for (int k = 0; k < 3; k++)
+                    {
+                        float3 a = _SW_Ghost[k].xyz, b = _SW_Ghost[k + 1].xyz; float deep = max(_SW_WaterY - (a.y + b.y) * 0.5, 0); float2 q = i.wp.xz + down.xz * (deep / max(V.y, 0.12));
+                        float2 ab = b.xz - a.xz; float h = saturate(dot(q - a.xz, ab) / max(dot(ab, ab), 1e-4)); float w = lerp(_SW_Ghost[k].w, _SW_Ghost[k + 1].w, h);
+                        m = max(m, saturate(1.5 - distance(q, a.xz + ab * h) / w) * exp(-deep / max(V.y, 0.25) * 1.15));
+                    }
+                    op *= 1 - m * 0.92 * _SW_GhostOn;
+                }
                 half3 murk = half3(0.0052, 0.0072, 0.0050);
-                half3 c = SW_Light(i.wp, N, V, murk * op, 0.90 - 0.18 * e, 0, 0.4, 2.2);
+                half3 c = SW_Light(i.wp, N, V, murk * op, 0.90 - 0.18 * e, 0, 0.4, 2.2); c = lerp(c, min(c, half3(0.95, 0.50, 0.19)), _SW_LampCap);
                 // what stands above the water, smeared across it: the lantern's bounce off nearby stone
                 half3 R = reflect(-V, N); half dl = distance(i.wp, _SW_Lantern.xyz);
                 half4 st = SAMPLE_TEXTURE2D_LOD(_SW_Stone, sampler_SW_Stone, (i.wp.xz + R.xz * 1.6) * 0.33, 4);

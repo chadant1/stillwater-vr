@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Stillwater
 {
-    /// Easier mode. The Dredged rattles as it comes near: three dry shakes, felt in the hands as well, quicker the closer it is.
+    /// Easier mode. Whatever is in the water rattles as it comes near: three dry shakes, felt in the hands as well, quicker the closer it is.
     /// One long breath out means it has gone. It hears, feels and moves exactly as in the original mode.
     public class Forewarning : MonoBehaviour
     {
@@ -27,7 +27,7 @@ namespace Stillwater
             if (P.s.mode && !P.frozen) { held += dt; if (!switched) P.Rumble(0, .12f); if (held > 1.2f && !switched) { switched = true; Choose(!Difficulty.Easier, P.HeadPos + P.HeadFwd * .7f); } } else { held = 0; switched = false; }
             if (demo > 0) { demo -= dt; if (demo <= 0) Rattle(P, demoAt, .8f, .6f); }
             Buzz(P, dt); if (!Difficulty.Easier) { Level = 0; return; }
-            var B = Dredged.I; bool on = B && B.isActiveAndEnabled && !B.chase && !P.frozen && B.state != Dredged.S.Grab && B.state != Dredged.S.Jammed && B.state != Dredged.S.Dormant;      // in the last chase the answer is to run
+            var B = Threat.Now; bool on = B && B.isActiveAndEnabled && B.Warns && !P.frozen;      // in the last chase the answer is to run
             if (!on) { Level = 0; next = check = 0; Reach = 99; return; }
             check -= dt; if (check <= 0) { check = .3f; Reach = Distance(B.transform.position, P.HeadPos); }
             int was = Level; Level = Reach < close + (was == 2 ? .6f : 0) ? 2 : Reach < near + (was > 0 ? 1.2f : 0) ? 1 : 0;

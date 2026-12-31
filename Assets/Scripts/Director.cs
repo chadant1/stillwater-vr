@@ -1,19 +1,18 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace Stillwater
 {
     /// Storm clock, rising water, the six beats, death and the way out.
-    public class Director : MonoBehaviour
+    public class Director : Stage
     {
         public static Director I;
         public Dredged beast; public Dredged[] sleepers; public Valve valve; public Transform gate; public Light drainLight, beaconLight; public Renderer[] fall; public Renderer beaconFlame, shaft; public Renderer dome; public Transform spawn; public Floater skullPrefab; public Transform tally; public Marker entryMarker;
         public float period = 30, surgeLen = 8, risePerSurge = .022f, riseMax = .26f;
-        float softT, firstLook = 1; bool passDone; public float Clock { get; private set; } public float Omen { get; private set; } public bool Surging { get; private set; } public bool drained, valveOpen; public int beat = 1, deaths, surges; public string Ended = "";
-        float surge, level, drainY, flash, dripT, black = 1, blackT, under, passT, nudgeT, beatT, heart; bool omenPlayed, dying, passSent, doorSent, chaseOn, finale; Vector3 cp; float cpYaw; AudioSource roar, roar2, drone, deep, drain; MaterialPropertyBlock mb; Vector3 gate0; float gateK; Material domeM; float lastSeen;
+        float softT, firstLook = 1; bool passDone; public float Clock { get; private set; } public bool drained, valveOpen; public int beat = 1, surges;
+        float surge, level, drainY, flash, dripT, under, passT, nudgeT, beatT, heart; bool omenPlayed, dying, passSent, doorSent, chaseOn, finale; Vector3 cp; float cpYaw; AudioSource roar, roar2, drone, deep, drain; MaterialPropertyBlock mb; Vector3 gate0; float gateK; Material domeM; float lastSeen;
 
-        void Awake() { I = this; mb = new MaterialPropertyBlock(); NoiseBus.Mask = 0; Sfx.Log.Clear(); Application.targetFrameRate = XRDriver.Present ? -1 : 72; }
+        void Awake() { I = this; Now = this; Shader.SetGlobalFloat("_SW_LampCap", 0); mb = new MaterialPropertyBlock(); NoiseBus.Mask = 0; Sfx.Log.Clear(); Application.targetFrameRate = XRDriver.Present ? -1 : 72; }
         void Start()
         {
             cp = spawn.position; cpYaw = spawn.eulerAngles.y; gate0 = gate.position; domeM = dome.material; Clock = -4; drone = Sfx.I.Flat("amb_drone", .30f, true); deep = Sfx.I.Flat("underwater_loop", 0, true);
@@ -73,7 +72,7 @@ namespace Stillwater
             if (beat == 5 && !doorSent && valve.Progress > .42f && !Surging) { doorSent = true; beast.Send(new Vector3(0, 0, -5), new Vector3(0, 0, -8.6f)); }
             if (valveOpen && z == Zone.Exit && P.HeadPos.x > 9.2f && !chaseOn) { chaseOn = true; beat = 6; Vector3 b = beast.transform.position; if (Vector3.Distance(b, P.HeadPos) > 7 || LevelMap.I.ZoneOf(b) != Zone.Rotunda) beast.Warp(new Vector3(4.2f, L.waterY, 0), 90); beast.chase = true; Sfx.I.Play("dredged_shriek", beast.HeadPos, 1, .9f, 3); Sfx.I.Flat("sting", .5f, false); }
         }
-        public void Logged(Marker m) { if (m.final) { StartCoroutine(Finale()); return; } cp = m.spawn; cpYaw = m.spawnYaw; }
+        public override void Logged(Marker m) { if (m.final) { StartCoroutine(Finale()); return; } cp = m.spawn; cpYaw = m.spawnYaw; }
         public void ValveOpened() { valveOpen = true; Sfx.I.Play("gate_grind", gate0, 1.5f, 1, 5); beast.speedMul = 1.3f; beast.floorAlert = .20f; beast.lastHeard = gate0; beast.alert = Mathf.Max(beast.alert, .5f); beast.Send(new Vector3(4.6f, 0, 0), new Vector3(3, 0, -3.5f), new Vector3(-3, 0, 3)); foreach (var s in sleepers) s.gameObject.SetActive(true); }
         public void Hunted() { if (Time.time > lastSeen) { lastSeen = Time.time + 20; Sfx.I.Flat("sting", .28f, false); } }
         public void Jammed() { }
@@ -94,7 +93,7 @@ namespace Stillwater
             Ended = "beacon"; finale = true; beast.state = Dredged.S.Dormant; float t = 0; beaconFlame.enabled = true; Sfx.I.Play("lantern_strike", beaconLight.transform.position, .8f); while (t < 1) { t += Time.deltaTime / 2.5f; beaconLight.intensity = Mathf.Lerp(0, 6, t) * (.85f + .15f * Mathf.PerlinNoise(Time.time * 7, 0)); yield return null; }
             yield return new WaitForSeconds(3.5f); beast.gameObject.SetActive(false); t = 0; while (t < 1) { t += Time.deltaTime / .35f; beaconLight.intensity = 6 * (1 - t); yield return null; }     // every flame at once
             beaconFlame.enabled = false; Lantern.I.lit = false; Sfx.I.Play("lantern_douse", beaconLight.transform.position, .5f, 1.4f); yield return new WaitForSeconds(2.2f); var P = PlayerRig.I; Sfx.I.Play("drip", P.HeadPos - P.HeadFwd * .8f, .8f); yield return new WaitForSeconds(1.4f);
-            Vector3 ear = P.HeadPos - P.HeadFwd * .28f + P.cam.transform.right * .14f; Sfx.I.Play("dredged_breath", ear, 1.2f, .8f); P.RumbleBoth(.5f); yield return new WaitForSeconds(3f); blackT = 1; Ended = "complete"; yield return new WaitForSeconds(6); if (!Application.isBatchMode) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            Vector3 ear = P.HeadPos - P.HeadFwd * .28f + P.cam.transform.right * .14f; Sfx.I.Play("dredged_breath", ear, 1.2f, .8f); P.RumbleBoth(.5f); yield return new WaitForSeconds(3f); blackT = 1; Ended = "complete"; yield return new WaitForSeconds(6); Open("DrownedNave");
         }
     }
 }

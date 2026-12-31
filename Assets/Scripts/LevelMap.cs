@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Stillwater
 {
-    public enum Zone { Entry, Gallery, Rotunda, Sluice, Exit, Crawl }
+    public enum Zone { Entry, Gallery, Rotunda, Sluice, Exit, Crawl, Porch, Nave, Aisle, Crossing, Transept, Gap, Chapel, Choir }
 
     /// The level as data: floor height, ceiling height and distance-to-wall on a 12.5 cm grid.
     /// Collision, wading depth, creature paths and the ripple simulation all read this one map.
@@ -12,7 +12,9 @@ namespace Stillwater
         public static LevelMap I;
         public TextAsset data;
         public float waterY;
-        public bool gateClosed = true;
+        public bool gateClosed = true; public bool nave;
+        /// the one barrier that opens: centre x, z and half sizes
+        public Vector4 gate = new Vector4(6.85f, 0, .16f, 1.2f);
         public int nx, nz; public float x0, z0, res;
         float[] floor, ceil, body, plan;
         public Texture2D mapTex;
@@ -63,7 +65,7 @@ namespace Stillwater
             float d = Bil(body, p.x, p.z);
             if (gateClosed)
             {
-                float qx = Mathf.Abs(p.x - 6.85f) - 0.16f, qz = Mathf.Abs(p.z) - 1.2f;
+                float qx = Mathf.Abs(p.x - gate.x) - gate.z, qz = Mathf.Abs(p.z - gate.y) - gate.w;
                 d = Mathf.Max(d, -Mathf.Max(qx, qz));
             }
             return d;
@@ -93,6 +95,12 @@ namespace Stillwater
         }
         public Zone ZoneOf(Vector3 p)
         {
+            if (nave)
+            {
+                if (p.z > 11.8f) return Zone.Porch; if (p.z < -9.0f) return Zone.Choir;
+                if (p.z < -3.9f) return p.x < -3.6f ? Zone.Transept : p.x > 7.4f ? Zone.Chapel : p.x > 3.4f ? Zone.Gap : Zone.Crossing;
+                return Mathf.Abs(p.x) > 3.4f ? Zone.Aisle : Zone.Nave;
+            }
             if (p.x < -7.6f) return Zone.Gallery;
             if (p.x > 7.3f && p.z < 9.3f && (p.x > 10.5f || p.z < 3f)) return Zone.Exit;
             if (p.x > 3.6f && p.z > 6f) return Zone.Crawl;

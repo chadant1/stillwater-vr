@@ -6,22 +6,22 @@ namespace Stillwater
     public class Lantern : MonoBehaviour
     {
         public static Lantern I; public Transform shutter; public Light beam, fill; public Renderer flame, lens; public bool lit = true;
-        public float closed; float target, swingT, flick = 1, relight, strikeT, slideSnd; int stop, holder = -1, slideHand = -1; float slideY; Vector3 up = Vector3.up, vel, was; AudioSource hiss; MaterialPropertyBlock mb; float gutter;
+        public float closed; float target, swingT, flick = 1, relight, strikeT, slideSnd; int stop, holder = -1, slideHand = -1; float slideY; Vector3 up = Vector3.up, vel, was; AudioSource hiss; MaterialPropertyBlock mb; float gutter, wetT;
         static readonly float[] Stops = { 0, .82f, 1 };
-        public bool Held => holder >= 0; public int Holder => holder;
+        public bool Held => holder >= 0; public Transform Hung { get; private set; } public int Holder => holder;
         /// It hangs on the side of the hand that used it last, so neither hand has to reach across.
         public float Side { get; private set; } = -1; float sideX = -1;
         Vector3 Rest(PlayerRig P) { Vector3 r = PlayerRig.LanternRest; r.x = Mathf.Abs(r.x) * sideX; return P.BodyPoint(r); }
         /// Is a hand closer to the hanging lantern than to the hip gear it was about to take?
         public bool Claims(Vector3 h, float other) => holder < 0 && Vector3.Distance(h, transform.position + transform.up * .12f) < Mathf.Min(other, .23f);
-        void Take(int i, PlayerRig P) { if (holder >= 0) P.holding[holder] = null; holder = i; Side = i == 0 ? -1 : 1; P.holding[i] = this; P.Rumble(i, .4f); }
+        void Take(int i, PlayerRig P) { if (holder >= 0) P.holding[holder] = null; holder = i; Hung = null; Side = i == 0 ? -1 : 1; P.holding[i] = this; P.Rumble(i, .4f); }
         public float Heat => lit ? 1 - closed : 0; public Vector3 Flame => transform.position + transform.up * .09f;
         void Awake() { I = this; mb = new MaterialPropertyBlock(); }
         void Start() { hiss = Sfx.I.Loop("lantern_hiss", transform, Vector3.zero, .10f, .3f); }
         public void Restore()
         {
             var P = PlayerRig.I; for (int i = 0; i < 2; i++) if (P && (P.holding[i] == (object)this || P.holding[i] == (object)shutter)) P.holding[i] = null;      // or that hand could never pick anything up again
-            lit = true; stop = 0; target = 0; relight = 0; holder = slideHand = -1;
+            lit = true; stop = 0; target = 0; relight = 0; holder = slideHand = -1; Hung = null;
         }
         public void SetStop(int s) { stop = s; target = Stops[s]; Sfx.I.Play("shutter", transform.position, .45f, 1, .5f); NoiseBus.Emit(transform.position, .10f); }
         void LateUpdate()
@@ -30,7 +30,7 @@ namespace Stillwater
             for (int i = 0; i < 2; i++)
             {
                 Vector3 h = P.hands[i].position; float dBail = Vector3.Distance(h, transform.position + transform.up * .23f), dKnob = Vector3.Distance(h, shutter.position + transform.up * .09f + transform.forward * .06f), dAny = Vector3.Distance(h, transform.position + transform.up * .12f);
-                if (holder == i) { if (P.trigDown[i]) { if (lit) SetStop((stop + 1) % 3); } if (P.gripUp[i]) { holder = -1; P.holding[i] = null; Sfx.I.Play("shutter", transform.position, .15f, 1.5f, .5f); } }
+                if (holder == i) { if (P.trigDown[i]) { if (lit) SetStop((stop + 1) % 3); } if (P.gripUp[i]) { holder = -1; P.holding[i] = null; Hung = LanternHook.Near(h); Sfx.I.Play("shutter", transform.position, .15f, 1.5f, .5f); } }
                 else if (P.gripDown[i] && P.holding[i] == null && (dAny < .23f || holder >= 0 && dBail < .20f))
                 {
                     if (holder >= 0 && dKnob < .13f && dKnob < dBail) { slideHand = i; slideY = Vector3.Dot(h, transform.up) - target * .10f; P.holding[i] = shutter; }
@@ -49,15 +49,16 @@ namespace Stillwater
                 }
             }
             closed = Mathf.MoveTowards(closed, target, dt * 9);
-            Vector3 pos = holder >= 0 ? P.hands[holder].position : rest + P.BodyRot * new Vector3(0, .0f, 0) + Vector3.up * .11f, fwd;
-            if (holder >= 0) { fwd = -P.hands[holder].up; fwd.y = 0; if (fwd.sqrMagnitude < .05f) fwd = P.BodyRot * Vector3.forward; } else fwd = P.BodyRot * Vector3.forward;
+            Vector3 pos = holder >= 0 ? P.hands[holder].position : Hung ? Hung.position : rest + P.BodyRot * new Vector3(0, .0f, 0) + Vector3.up * .11f, fwd;
+            if (holder >= 0) { fwd = -P.hands[holder].up; fwd.y = 0; if (fwd.sqrMagnitude < .05f) fwd = P.BodyRot * Vector3.forward; } else fwd = Hung ? Hung.forward : P.BodyRot * Vector3.forward;
             Vector3 v = (pos - was) / dt; was = pos; if (v.magnitude > 8) v = Vector3.zero; Vector3 acc = (v - vel) / dt; vel = Vector3.Lerp(vel, v, .3f); Vector3 hang = Vector3.up * 9.8f + Vector3.ClampMagnitude(acc, 14) * .35f; up = Vector3.Slerp(up, hang.normalized, 1 - Mathf.Exp(-dt * 5)).normalized;
             transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(fwd, up).normalized, up); transform.position = pos - up * .235f;
             shutter.localPosition = new Vector3(0, -.055f + .10f * closed, 0);
-            if (lit && Wet()) { lit = false; relight = 0; Sfx.I.Play("lantern_douse", transform.position, .9f, 1, 1); NoiseBus.Emit(transform.position, .55f); Fx.Steam(transform.position + Vector3.up * .1f); P.RumbleBoth(.5f); }
+            bool soaked = lit && Wet(); wetT = soaked ? wetT + dt : 0; if (soaked && LevelMap.I.nave && wetT < .8f) { flick = .25f; if (holder >= 0) P.Rumble(holder, .6f); }      // chest-deep, a dipped lamp spits before it drowns
+            else if (soaked) { lit = false; relight = 0; Sfx.I.Play("lantern_douse", transform.position, .9f, 1, 1); NoiseBus.Emit(transform.position, .55f); Fx.Steam(transform.position + Vector3.up * .1f); P.RumbleBoth(.5f); }
 
             // flame: gutters when something large displaces the air near it
-            float menace = Dredged.I && Dredged.I.isActiveAndEnabled ? Mathf.Clamp01(1 - Vector3.Distance(Dredged.I.HeadPos, transform.position) / 5.5f) : 0; gutter = Mathf.Lerp(gutter, menace, dt * 2);
+            float menace = Threat.Now && Threat.Now.isActiveAndEnabled ? Mathf.Clamp01(1 - Vector3.Distance(Threat.Now.HeadPos, transform.position) / 5.5f) : 0; gutter = Mathf.Lerp(gutter, menace, dt * 2);
             float n = Mathf.PerlinNoise(Time.time * (5 + 9 * gutter), .3f) * .7f + Mathf.PerlinNoise(Time.time * 17, 7.1f) * .3f; flick = Mathf.Lerp(flick, Mathf.Lerp(.86f + .2f * n, .30f + .75f * n, gutter), 1 - Mathf.Exp(-dt * 20));
             float open = lit ? 1 - closed : 0, k = lit ? flick : 0; 
             beam.enabled = lit && closed < .995f; fill.enabled = beam.enabled; beam.transform.SetPositionAndRotation(Flame + transform.forward * .02f, Quaternion.LookRotation(transform.forward * 1f + Vector3.down * .10f, Vector3.up));

@@ -59,7 +59,7 @@ namespace Stillwater
         public float yaw, pitch; public bool scripted;           // scripted = driven by the automated playtest
         public Vector2 move; public float speed = 0.6f; public bool raise, reach, plumb, crouch, mode; public Vector3 reachTarget; public float reachAngle;
         Vector3[] cur = { new Vector3(-.25f, -.42f, .32f), new Vector3(.25f, -.42f, .32f) }; float[] grip = new float[2], trig = new float[2];
-        readonly Queue<(int hand, Vector3 local, float grip, float trig, float time)> seq = new Queue<(int, Vector3, float, float, float)>(); float seqT; bool holdL, holdR;
+        readonly Queue<(int hand, Vector3 local, float grip, float trig, float time)> seq = new Queue<(int, Vector3, float, float, float)>(); float seqT, ropeG; bool holdL, holdR;
         public bool Busy => seq.Count > 0;
         public void Seq(int h, Vector3 local, float g, float t, float time) => seq.Enqueue((h, local, g, t, time));
         public void ToggleLantern()
@@ -84,14 +84,14 @@ namespace Stillwater
             Quaternion body = Quaternion.Euler(0, yaw, 0);
             for (int i = 0; i < 2; i++)
             {
-                Vector3 rest = new Vector3(i == 0 ? -.25f : .25f, raise ? .05f : i == 0 && holdL ? -.12f : -.36f, raise ? .38f : .42f); float g = i == 0 && holdL ? 1 : 0, t = 0, rate = 6;
+                Vector3 rest = new Vector3(i == 0 ? -.25f : .25f, raise ? (crouch ? .20f : .05f) : i == 0 && holdL ? -.12f : -.36f, raise ? .38f : .42f); float g = i == 0 && holdL ? 1 : 0, t = 0, rate = 6;
                 if (i == 1 && (plumb || holdR)) { if (!holdR) { Seq(1, PlayerRig.ReelRest, 0, 0, .25f); Seq(1, PlayerRig.ReelRest, 1, 0, .1f); holdR = true; } if (!plumb && !Busy) { Seq(1, PlayerRig.ReelRest, 1, 0, .25f); Seq(1, PlayerRig.ReelRest, 0, 0, .1f); holdR = false; } g = 1; t = Busy ? 0 : 0.30f; rest = new Vector3(.2f, -.25f, .65f); }
                 if (seq.Count > 0 && seq.Peek().hand == i) { var q = seq.Peek(); rest = q.local; g = q.grip; t = q.trig; rate = 1.6f / Mathf.Max(q.time, .05f); if (q.time > 0.3f) rate = 7; }
                 Vector3 want = rest; bool world = reach && seq.Count == 0 && !(i == 1 && holdR);
                 if (world)
                 {
-                    var w = PlayerRig.I.valveNear; Vector3 wp = w ? w.RimPoint(reachAngle + (i == 0 ? 180 : 0)) : reachTarget;
-                    want = Quaternion.Inverse(body) * (PlayerRig.I.transform.InverseTransformPoint(wp) - PlayerRig.I.Offset - s.headPos); g = w ? 1 : 0; rate = 30; if (w == null && i == 0) { want = rest; g = holdL ? 1 : 0; rate = 6; }
+                    var w = PlayerRig.I.valveNear; var rope = w ? null : BellRope.InReach; Vector3 wp = rope ? rope.Pull(reachAngle, out ropeG) : w ? w.RimPoint(reachAngle + (i == 0 ? 180 : 0)) : reachTarget;
+                    want = Quaternion.Inverse(body) * (PlayerRig.I.transform.InverseTransformPoint(wp) - PlayerRig.I.Offset - s.headPos); g = rope ? ropeG : w ? 1 : 0; rate = 30; if (w == null && i == 0) { want = rest; g = holdL ? 1 : 0; rate = 6; }
                 }
                 cur[i] = Vector3.Lerp(cur[i], want, 1 - Mathf.Exp(-rate * dt)); grip[i] = g; trig[i] = t;
                 s.pos[i] = s.headPos + body * cur[i]; s.rot[i] = body * Quaternion.Euler(-70, 0, 0); s.grip[i] = g; s.trig[i] = t;

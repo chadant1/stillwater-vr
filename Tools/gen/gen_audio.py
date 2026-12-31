@@ -113,5 +113,18 @@ def g_warn():                                                                   
             while t0 < e: add(b, modes([R.uniform(1900, 2700), R.uniform(3400, 4300), 5900], [.009, .006, .004], [1, .8, .5], .06), t0, R.uniform(.55, 1)); add(b, clack(R.uniform(620, 900), 4, .012, .06), t0, .35); t0 += R.uniform(.013, .021)
         save(f"dredged_rattle_{i}", b, .85)
     s = 2.4; save("dredged_ebb", noise(s, 220, 1500, 1)*hump(s, .22, 1.3)+.35*voice(s, lambda u: 70-22*u, [(330, 90, 1), (800, 140, .5)], 1., .06, .4)*hump(s, .3, 1.), .75, .05, .4)
-G = dict(warn=g_warn, water=g_water, water2=g_water2, hard=g_hard, creature=g_creature, amb=g_amb)
+def g_nave():
+    s = 9.8; t = T(s); u = t/s; sag = 1-.05*np.exp(-t*2.2)-.09*np.clip((t-7.4)/2.4, 0, 1)**2; env = np.clip(t/1.1, 0, 1)**1.5*np.clip((s-t)/2.4, 0, 1)**1.3; b = np.zeros(len(t))   # the organ, still breathing
+    for f, a in ((41.2, 1.), (55, .9), (82.6, .7), (110.4, .8), (130.4, .62), (164.1, .55), (174.9, .38), (220.9, .40), (262.8, .3), (349.6, .22), (524.8, .10)):
+        d = 1+R.normal(0, .003); ph = 2*np.pi*np.cumsum(f*d*sag*(1+.0025*np.sin(2*np.pi*R.uniform(3, 6)*t)))/SR; w = .75+.25*lp_env(s, R.uniform(2, 7)); b += a*w*sum(np.sin(k*ph+R.uniform(0, 6))/k**1.25 for k in range(1, 9))
+    save("organ_chord", np.tanh((b/np.abs(b).max()+noise(s, 300, 4200, 1)*.16*(.6+.4*lp_env(s, 9)))*1.5)*env, .95, .02, .3)
+    s = 3.3; t = T(s); x = noise(s, 160, 2400, 1)*(t/s)**1.6*.8+.25*bp(np.sign(np.sin(2*np.pi*np.cumsum(9+7*lp_env(s, 3))/SR))*R.normal(size=len(t)), 260, 1500)*(t/s); add(x, voice(2.6, lambda q: 46+16*q, [(300, 90, 1), (700, 140, .4)], .8, .05, .5), .6, .35); save("organ_breath", x*np.clip((s-t)/.12, 0, 1), .8, .05, .05)
+    s = 8.; f0 = 87.; b = modes([f0*k for k in (.5, 1, 1.19, 1.5, 2.01, 2.52, 2.66, 3.01, 4.03, 5.4)], [3.2, 2.2, 1.9, 1.3, 1.1, .7, .6, .5, .35, .2], [.9, 1, .8, .5, .85, .4, .3, .35, .25, .2], s)+.4*np.concatenate([noise(.02, 500, 6000), np.zeros(int(s*SR)-int(.02*SR))]); save("bell_toll", b*(1+.18*np.sin(2*np.pi*1.7*T(s))), .95, .001, .6)
+    for i in range(3): s = R.uniform(.7, 1.1); save(f"rope_creak_{i}", bp(np.sign(np.sin(2*np.pi*np.cumsum(R.uniform(26, 38)*(1+.6*lp_env(s, 5)))/SR))*(.4+.6*lp_env(s, 30)), 240, 2600)*hump(s, .4, .9), .6, .02, .1)
+    s = 9.; save("under_loop", noise(s, 45, 240, 1)*(.45+.55*lp_env(s, 1.3))+bubbles(s, 90, 130, 520, np.ones(int(s*SR)), .12)+.25*noise(s, 300, 900, 1)*lp_env(s, 2)**2, .7, loop=1.)          # something long, displacing water
+    for i in range(3): s = 1.3; b = noise(s, 90, 900, 1)*hump(s, .35, 1.4)*(.6+.4*lp_env(s, 24)); add(b, modes([58, 83], [.10, .07], [1, .6], .5), .12, .7); add(b, bubbles(.7, 24, 200, 900, hump(.7, .3), .3), .4, .5); save(f"brush_{i}", b, .85, .03, .15)
+    s = 13.; b = sum(a*voice(s, (lambda q, f=f, v=v, p=p: f*(1+.006*np.sin(2*np.pi*(v*q*s+p)))), [(260, 70, 1), (1050, 150, .10), (2300, 260, .03)], .10, .012, 0)*(.6+.4*lp_env(s, .5)) for f, a, v, p in ((98, 1, 4.6, 0), (110, .8, 5.1, .3), (130.8, .7, 4.3, .6), (146.6, .45, 5.4, .1), (197, .5, 4.9, .8), (233.4, .22, 5.2, .5))); save("choir_hum", b, .6, loop=1.6)
+    for i in range(3): s = .45; save(f"candle_out_{i}", noise(s, 1800, 9000)*np.exp(-T(s)*11)+.3*noise(s, 300, 1500)*np.exp(-T(s)*20), .6)
+    s = 2.6; x = sum(voice(s, (lambda q, f=f: f*(1+.25*np.minimum(q*4, 1)-.30*q)), [(700, 140, 1), (1150, 180, .8), (2700, 300, .4)], .4, .06, .5) for f in (147, 220, 233, 311)); b = np.tanh(x/np.abs(x).max()*2.6)*hump(s, .1, .8); add(b, noise(1.2, 100, 5000)*np.exp(-T(1.2)*3), 0, .7); save("sexton_cry", b, .98, .004, .3)
+G = dict(nave=g_nave, warn=g_warn, water=g_water, water2=g_water2, hard=g_hard, creature=g_creature, amb=g_amb)
 for k in [a for a in sys.argv if a in G]: R = np.random.default_rng(sum(map(ord, k))); G[k](); print("audio", k)

@@ -11,7 +11,7 @@ using UnityEngine.Rendering.Universal;
 namespace Stillwater.EditorTools
 {
     /// Imports Tools/gen/out and assembles Assets/Scenes/BoneCisterns.unity from it.
-    public static class SceneBuilder
+    public static partial class SceneBuilder
     {
         const string Src = "Tools/gen/out", MeshDir = "Assets/Generated/Meshes", TexDir = "Assets/Generated/Textures", MatDir = "Assets/Generated/Materials", ScenePath = "Assets/Scenes/BoneCisterns.unity";
         static readonly Dictionary<string, Mesh> M = new Dictionary<string, Mesh>(); static readonly Dictionary<string, Material> Mt = new Dictionary<string, Material>();
@@ -43,9 +43,9 @@ namespace Stillwater.EditorTools
                 string n = Path.GetFileNameWithoutExtension(f), ap = $"{MeshDir}/{n}.asset"; names.Add(n); if (File.Exists(ap) && File.GetLastWriteTimeUtc(ap) > File.GetLastWriteTimeUtc(f)) continue;
                 AssetDatabase.CreateAsset(ReadMesh(f), ap);
             }
-            foreach (var f in Directory.GetFiles(MeshDir, "*.asset")) { string n = Path.GetFileNameWithoutExtension(f); if (!names.Contains(n) && (n.StartsWith("stone_") || n.StartsWith("bones_"))) AssetDatabase.DeleteAsset(f.Replace('\\', '/')); }
+            foreach (var f in Directory.GetFiles(MeshDir, "*.asset")) { string n = Path.GetFileNameWithoutExtension(f); if (!names.Contains(n) && (n.StartsWith("stone_") || n.StartsWith("bones_") || n.StartsWith("nstone_") || n.StartsWith("nbones_"))) AssetDatabase.DeleteAsset(f.Replace('\\', '/')); }
             foreach (var f in Directory.GetFiles(Src + "/audio", "*.wav")) { string to = "Assets/Resources/Audio/" + Path.GetFileName(f); if (!File.Exists(to) || File.GetLastWriteTimeUtc(f) > File.GetLastWriteTimeUtc(to)) File.Copy(f, to, true); }
-            File.Copy(Src + "/levelmap.bytes", "Assets/Generated/levelmap.bytes", true);
+            File.Copy(Src + "/levelmap.bytes", "Assets/Generated/levelmap.bytes", true); if (File.Exists(Src + "/navemap.bytes")) File.Copy(Src + "/navemap.bytes", "Assets/Generated/navemap.bytes", true);
             foreach (var f in Directory.GetFiles(Src, "*.rgba"))
             {
                 string to = $"{TexDir}/{Path.GetFileNameWithoutExtension(f)}.png"; if (File.Exists(to) && File.GetLastWriteTimeUtc(to) > File.GetLastWriteTimeUtc(f)) continue;
@@ -132,7 +132,7 @@ namespace Stillwater.EditorTools
             // player
             var rig = Player(); var spawn = Go("Spawn", null, new Vector3(0, .3f, 16.1f), Quaternion.Euler(0, 180, 0)).transform; StonePouch pouch = rig.GetComponentInChildren<StonePouch>(); pouch.prefab = pebP;
             var d = Go("Director", sys, Vector3.zero).AddComponent<Director>(); d.beast = beast; d.sleepers = sl.ToArray(); d.valve = valve; d.gate = gate.transform; d.drainLight = dl; d.beaconLight = bl; d.beaconFlame = bf; d.fall = new[] { fa.GetComponent<Renderer>(), fb.GetComponent<Renderer>(), fc.GetComponent<Renderer>() }; d.shaft = shaft.GetComponent<Renderer>(); d.spawn = spawn; d.skullPrefab = skullP; d.entryMarker = m1; d.tally = Go("Tally of the lost", props, new Vector3(-3.0f, .30f, 16.6f)).transform; d.dome = rig.cam.transform.Find("Overlay").GetComponent<Renderer>();
-            EditorSceneManager.SaveScene(scene, ScenePath); EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }; AssetDatabase.DeleteAsset("Assets/Probe.unity");
+            EditorSceneManager.SaveScene(scene, ScenePath); EditorBuildSettings.scenes = new[] { ScenePath, NavePath }.Where(File.Exists).Select(p => new EditorBuildSettingsScene(p, true)).ToArray(); AssetDatabase.DeleteAsset("Assets/Probe.unity");
         }
         /// The easier-mode board on the entry ledge, and the part that makes the creature give itself away.
         static void ModeChoice(Transform props, Transform sys)

@@ -51,6 +51,14 @@ namespace Stillwater
                 case Zone.Entry: dec = 1.9f; level = -800; break;
                 case Zone.Crawl: dec = 0.6f; level = -450; break;
                 case Zone.Sluice: dec = 0.8f; level = -400; break;
+                case Zone.Nave: dec = 5.2f; level = -620; break;
+                case Zone.Crossing: dec = 5.8f; level = -600; break;
+                case Zone.Aisle: dec = 3.0f; level = -600; break;
+                case Zone.Transept: dec = 2.6f; level = -600; break;
+                case Zone.Choir: dec = 3.4f; level = -650; break;
+                case Zone.Porch: dec = 1.8f; level = -700; break;
+                case Zone.Gap: dec = 0.5f; level = -350; break;
+                case Zone.Chapel: dec = 1.2f; level = -500; break;
                 default: dec = 0.9f; level = -550; break;
             }
         }

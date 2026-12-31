@@ -31,7 +31,7 @@ namespace Stillwater
                     AudioListener.GetOutputData(outp, 0); float o = 0; foreach (var v in outp) o += v * v; float leak = Mathf.Sqrt(o / outp.Length) * .30f;       // the headset's own speakers
                     if (Forewarning.I && Forewarning.I.Sounding) leak = leakHold = Mathf.Max(leak * 1.5f, leakHold - Time.deltaTime * .1f); else leakHold = 0;      // easier mode: its warning must never count as your voice
                     noiseFloor = Mathf.Lerp(noiseFloor, rms, rms < noiseFloor ? .1f : .0015f); float clean = Mathf.Max(0, rms - leak - noiseFloor * 2.2f); target = Mathf.Clamp01(Mathf.Pow(clean / .11f, .7f)); if (clean < .008f) target = 0;
-                    if (target > .3f) voiced += dt; else if (voiced > 0) { if (voiced > .3f && cool <= 0 && Dredged.I) { cool = 25; Dredged.I.Mimic(Scrap(pos, Mathf.Min(voiced + .35f, 1.8f)), Random.Range(12f, 26f)); } voiced = 0; }
+                    if (target > .3f) voiced += dt; else if (voiced > 0) { if (voiced > .3f && cool <= 0 && Threat.Now) { cool = 25; Threat.Now.Mimic(Scrap(pos, Mathf.Min(voiced + .35f, 1.8f)), Random.Range(12f, 26f)); } voiced = 0; }
                 }
             }
             Level = Mathf.Lerp(Level, target, 1 - Mathf.Exp(-dt * (target > Level ? 25 : 5)));
