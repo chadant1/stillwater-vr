@@ -110,6 +110,8 @@ namespace Stillwater.EditorTools
             Lamp("Entry grate light", props, new Vector3(.2f, 3.1f, 15.6f), LightType.Spot, new Color(1, .70f, .40f), 5, 8, false, 105).transform.rotation = Quaternion.Euler(80, 180, 0); Put("entryshaft", "ShaftWarm", props, new Vector3(.2f, .28f, 15.6f), null, 1, false); Put("bars", "Iron", props, new Vector3(0, .1f, 7.25f));
             Slab(props, new Vector3(-1.30f, .95f, 14.65f), new Vector3(.76f, .54f, .03f), Quaternion.Euler(-22, 14, 0) * Quaternion.Euler(0, 180, 0), "text_orders", .98f); Put("text_title", "Brass", props, new Vector3(1.30f, 1.02f, 14.5f), Quaternion.Euler(0, 166, 0), .86f); var post = Slab(props, new Vector3(1.30f, .98f, 14.46f), new Vector3(1.12f, .42f, .03f), Quaternion.Euler(0, 166, 0), null, 1); Put("text_scratch", "Letter", props, WallPoint(map, new Vector3(-2.6f, 1.25f, 11.2f), Vector3.left, .035f), Quaternion.Euler(0, 270, 0), 1.05f);
 
+            ModeChoice(props, sys);
+
             // machinery
             var vg = Go("Sluice valve", props, new Vector3(0, .82f, -13.52f)); var valve = vg.AddComponent<Valve>(); valve.wheel = Put("valve", "Iron", vg.transform, Vector3.zero).transform; Put("valve_mount", "Iron", vg.transform, Vector3.zero);
             var gate = Put("exitgate", "Iron", props, new Vector3(6.85f, .02f, 0), Quaternion.Euler(0, 90, 0)); 
@@ -131,6 +133,19 @@ namespace Stillwater.EditorTools
             var rig = Player(); var spawn = Go("Spawn", null, new Vector3(0, .3f, 16.1f), Quaternion.Euler(0, 180, 0)).transform; StonePouch pouch = rig.GetComponentInChildren<StonePouch>(); pouch.prefab = pebP;
             var d = Go("Director", sys, Vector3.zero).AddComponent<Director>(); d.beast = beast; d.sleepers = sl.ToArray(); d.valve = valve; d.gate = gate.transform; d.drainLight = dl; d.beaconLight = bl; d.beaconFlame = bf; d.fall = new[] { fa.GetComponent<Renderer>(), fb.GetComponent<Renderer>(), fc.GetComponent<Renderer>() }; d.shaft = shaft.GetComponent<Renderer>(); d.spawn = spawn; d.skullPrefab = skullP; d.entryMarker = m1; d.tally = Go("Tally of the lost", props, new Vector3(-3.0f, .30f, 16.6f)).transform; d.dome = rig.cam.transform.Find("Overlay").GetComponent<Renderer>();
             EditorSceneManager.SaveScene(scene, ScenePath); EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }; AssetDatabase.DeleteAsset("Assets/Probe.unity");
+        }
+        /// The easier-mode board on the entry ledge, and the part that makes the creature give itself away.
+        static void ModeChoice(Transform props, Transform sys)
+        {
+            Go("Forewarning", sys, Vector3.zero).AddComponent<Forewarning>(); var b = Slab(props, new Vector3(-.54f, .99f, 14.45f), new Vector3(.62f, .46f, .03f), Quaternion.Euler(-24, 12, 0) * Quaternion.Euler(0, 180, 0), "text_mode", 1); b.name = "Mode board"; var m = b.AddComponent<ModeBoard>();
+            Renderer Disc(float x) => Put("marker", "Brass", b.transform, new Vector3(x, .065f, -.004f), Quaternion.FromToRotation(Vector3.up, Vector3.back), .62f).GetComponent<Renderer>(); m.easier = Disc(-.15f); m.original = Disc(.15f); m.flame = new[] { -.15f, .15f }.Select(x => Quad("Chosen", b.transform, new Vector3(x, .065f, -.035f), .13f, "Glow")).ToArray();
+        }
+        /// Adds the board to the scene as it stands, leaving everything else in it alone.
+        [MenuItem("Stillwater/Add mode board to the current scene")]
+        public static void AddModeChoice()
+        {
+            Import(); Mt.Clear(); foreach (var n in new[] { "Brass", "Bone", "Iron", "Letter", "Glow" }) Mt[n] = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/{n}.mat"); var scene = EditorSceneManager.OpenScene(ScenePath); if (UnityEngine.Object.FindFirstObjectByType<ModeBoard>()) { Debug.Log("[SW] MODE BOARD already there"); return; }
+            ModeChoice(GameObject.Find("Props").transform, GameObject.Find("Systems").transform); EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets(); Debug.Log("[SW] MODE BOARD OK");
         }
         static Texture2D Tex(string n) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/{n}.png");
         static Mesh WaterMesh(LevelMap L)

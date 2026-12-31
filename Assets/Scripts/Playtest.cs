@@ -15,7 +15,7 @@ namespace Stillwater
         IEnumerator Start()
         {
             Time.captureDeltaTime = mode == "shots" ? 1f / 72 : 1f / 48; Random.InitState(5); dir = Path.GetFullPath("../shots"); Directory.CreateDirectory(dir); yield return null; yield return null; P = PlayerRig.I; D = P.desk; D.scripted = true; if (mode != "shots") FindFirstObjectByType<WaterMirror>().enabled = false; R = Director.I; B = Dredged.I; L = LevelMap.I; t0 = Time.time; B.Hunts += w => Log($"HUNT: {w}, player {P.HeadPos}, surge {R.Surging}");
-            IEnumerator run = mode == "shots" ? Shots() : mode == "loud" ? Loud() : mode == "hands" ? HandsTest() : mode == "a" ? PartA() : mode == "b" ? PartB() : mode == "c" ? PartC() : Run(); 
+            IEnumerator run = mode == "shots" ? Shots() : mode == "loud" ? Loud() : mode == "hands" ? HandsTest() : mode == "warn" ? WarnTest() : mode == "easy" ? Easy() : mode == "wander" ? Wander() : mode == "a" ? PartA() : mode == "b" ? PartB() : mode == "c" ? PartC() : Run(); 
             while (true) { object c; try { if (!run.MoveNext()) break; c = run.Current; } catch (System.Exception e) { Debug.LogException(e); fails++; Log("FAIL exception " + e.Message); break; } yield return c; }
             Log(fails == 0 ? "RESULT PASS" : "RESULT FAIL " + fails); EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -26,6 +26,7 @@ namespace Stillwater
         {
             bool Want(string n) => string.IsNullOrEmpty(only) || only.Contains(n); P.frozen = true; yield return W(3); if (!string.IsNullOrEmpty(only)) R.beat = 4;
             if (Want("a")) { D.pitch = 12; Snap("a_entry"); }
+            if (Want("o")) { Stand(0, 16.1f, 180, 24); yield return W(.5f); Snap("o_start"); Stand(-.42f, 15.35f, 184, 38); yield return W(.5f); Snap("o_board"); D.pitch = 0; Stand(0, 16.1f, 180); }
             if (Want("b")) { Stand(0, 12.6f, 180); B.Warp(new Vector3(.55f, 0, 4.1f), 20); B.Startle(new Vector3(.2f, .6f, 9), 9); yield return W(1.5f); Snap("b_reveal"); }
             if (Want("c")) { R.beat = 4; Stand(-11.5f, 9.6f, 180, 6); B.Warp(new Vector3(-11.4f, 0, 4.2f), 0); B.Startle(new Vector3(-11, 0, 9), 9); D.ToggleLantern(); yield return W(1.6f); Snap("c_gallery"); D.ToggleLantern(); yield return W(1); }
             if (Want("d")) { Stand(-13.4f, 3.6f, 215, 8); B.Warp(new Vector3(3, 0, 0), 0); yield return W(1.2f); Snap("d_ledge"); }
@@ -46,7 +47,7 @@ namespace Stillwater
             while (i < path.Count && tm < 90)
             {
                 Vector3 d = path[i] - P.HeadPos; d.y = 0; if (d.magnitude < tol) { i++; continue; } D.yaw = Mathf.MoveTowardsAngle(D.yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 200 * Time.deltaTime); float bd = Vector3.Distance(B.transform.position, P.HeadPos);
-                bool hold = !wait ? false : bd < 4f && !R.Surging && L.Sight(B.transform.position, P.HeadPos); if (wait && bd < 5 && Lantern.I.closed < .5f) Lantern.I.SetStop(2); else if (wait && bd > 6.5f && Lantern.I.closed > .5f) Lantern.I.SetStop(0); D.crouch = L.Ceil(P.HeadPos + d.normalized * .4f) < 1.0f; D.speed = sp; D.move = hold ? Vector2.zero : new Vector2(0, Mathf.Clamp01(1.2f - Mathf.Abs(Mathf.DeltaAngle(D.yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg)) / 60)); if (!hold) tm += Time.deltaTime; if (R.deaths > dw) { dw = R.deaths; D.move = Vector2.zero; Log("died during move, trace " + B.Trace); yield return W(6); yield break; } yield return null;
+                bool hold = heed ? Heeding() : !wait ? false : bd < 4f && !R.Surging && L.Sight(B.transform.position, P.HeadPos); if (heed) { } else if (wait && bd < 5 && Lantern.I.closed < .5f) Lantern.I.SetStop(2); else if (wait && bd > 6.5f && Lantern.I.closed > .5f) Lantern.I.SetStop(0); D.crouch = L.Ceil(P.HeadPos + d.normalized * .4f) < 1.0f; D.speed = sp; D.move = hold ? Vector2.zero : new Vector2(0, Mathf.Clamp01(1.2f - Mathf.Abs(Mathf.DeltaAngle(D.yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg)) / 60)); if (!hold) tm += Time.deltaTime; if (R.deaths > dw) { dw = R.deaths; D.move = Vector2.zero; Log("died during move, trace " + B.Trace); yield return W(6); yield break; } yield return null;
             }
             D.move = Vector2.zero; D.crouch = false; if (tm >= 90) { Check("reach " + to, false); }
         }
@@ -105,6 +106,44 @@ namespace Stillwater
             A.Restore(); yield return Grip(0, 0); yield return W(.5f); Check("hands are empty after dying with it", P.holding[0] == null && P.holding[1] == null); yield return To(0, chest()); yield return Grip(0, 1); Check("same hand can take it again", A.Holder == 0); yield return Grip(0, 0); yield return To(0, free(0));
             // hip gear is still reachable from both sides
             for (int side = 0; side < 2; side++) { A.Restore(); yield return To(side, chest()); if (A.Side != (side == 0 ? -1 : 1)) { yield return Grip(side, 1); yield return Grip(side, 0); yield return W(.6f); } int c = StonePouch.I.count; yield return To(0, hip(PlayerRig.StoneRest)); yield return Grip(0, 1); Check("pebble with lantern on side " + side, StonePouch.I.count == c - 1 || P.holding[0] is Floater); yield return Grip(0, 0); yield return To(0, free(0)); yield return To(1, hip(PlayerRig.ReelRest)); yield return Grip(1, 1); Check("sounding line with lantern on side " + side, P.holding[1] == (object)PlumbLine.I); yield return Grip(1, 0); yield return To(1, free(1)); }
+        }
+        // ---------------------------------------------------------------- easier mode: a player who knows only what the warning tells them
+        bool heed; float still; bool Heeding() { bool h = Forewarning.I.Level == 2 && !R.Surging && still < 40; still = h ? still + Time.deltaTime : Forewarning.I.Level < 2 ? 0 : still; return h; }
+        IEnumerator Easy() { Difficulty.Easier = true; heed = true; StartCoroutine(Lamp()); yield return Run(); Log($"rattles {Count("dredged_rattle")}, all-clears {Count("dredged_ebb")}"); Check("it warned", Count("dredged_rattle") > 10); }
+        IEnumerator Lamp() { bool mine = false; float calm = 0; while (true) { int l = Forewarning.I.Level; calm = l == 0 ? calm + Time.deltaTime : 0; if (l > 0 && Lantern.I.closed < .5f) { Lantern.I.SetStop(2); mine = true; } else if (mine && calm > 1.5f) { Lantern.I.SetStop(0); mine = false; } yield return null; } }
+        /// the same walk through the gallery with the creature crossing it, first ignoring the warning, then doing what it says
+        IEnumerator Wander()
+        {
+            Difficulty.Easier = true; StartCoroutine(Obey()); var pts = new[] { new Vector3(-13.2f, 0, 3.4f), new Vector3(-9.6f, 0, 2.6f), new Vector3(-11.5f, 0, -1.2f), new Vector3(-13.4f, 0, 0), new Vector3(-11.5f, 0, 4.4f) }; var died = new int[2]; var hunts = new int[2]; int who = 0; B.Hunts += w => hunts[who]++; yield return W(1);
+            for (int trial = 0; trial < 10; trial++)
+            {
+                who = trial % 2; heed = who == 1; Random.InitState(100 + trial / 2); dw = R.deaths; int d0 = R.deaths; R.beat = 4; Lantern.I.Restore(); Stand(-11.5f, 4.4f, 180); B.Warp(new Vector3(-2.6f, 0, 3.4f), 270); B.Send(new Vector3(-9.2f, 0, 4.2f), new Vector3(-11.5f, 0, 1.4f), new Vector3(-13.4f, 0, 0), new Vector3(-11.5f, 0, -2.6f), new Vector3(-5.6f, 0, -3.1f), new Vector3(0, 0, 0)); float t = 0; int i = 0;
+                while (t < 38 && R.deaths == d0) { t += Time.deltaTime; Vector3 d = pts[i % 5] - P.HeadPos; d.y = 0; if (d.magnitude < .35f) i++; D.yaw = Mathf.MoveTowardsAngle(D.yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 200 * Time.deltaTime); D.speed = .55f; D.move = heed && Heeding() ? Vector2.zero : new Vector2(0, 1); yield return null; }
+                D.move = Vector2.zero; Log($"trial {trial / 2} {(heed ? "obeying " : "ignoring")}: {(R.deaths > d0 ? "caught at " + t.ToString("0.0") + " s" : "survived")}"); if (R.deaths > d0) { died[who]++; yield return W(6.5f); }
+            }
+            heed = false; Log($"ignoring: caught {died[0]} of 5, hunted {hunts[0]}; obeying: caught {died[1]} of 5, hunted {hunts[1]}"); Check("obeying the warning is safer", died[1] < died[0]); Check("obeying it usually saves you", died[1] <= 1);
+        }
+        IEnumerator Obey() { while (true) { if (heed) { int l = Forewarning.I.Level; if (l > 0 && Lantern.I.closed < .5f) Lantern.I.SetStop(2); else if (l == 0 && Lantern.I.closed > .5f) Lantern.I.SetStop(0); } yield return null; } }
+        static int Count(string k) { int n = 0; foreach (var s in Sfx.Log) if (s.StartsWith(k)) n++; return n; }
+        IEnumerator WarnTest()
+        {
+            var F = Forewarning.I; var M = FindFirstObjectByType<ModeBoard>(); yield return W(1); Check("starts on original", !Difficulty.Easier);
+            Stand(-.54f, 15.15f, 180, 20); yield return W(.5f); yield return Touch(M.easier.transform.position); Check("board switches to easier", Difficulty.Easier); Check("choosing it plays the warning once", Count("dredged_rattle") == 1); yield return Touch(M.original.transform.position); Check("board switches back", !Difficulty.Easier);
+            D.mode = true; yield return W(.6f); D.mode = false; yield return W(.3f); Check("a short press does nothing", !Difficulty.Easier); D.mode = true; yield return W(2.6f); D.mode = false; Check("holding the button switches once", Difficulty.Easier); yield return W(1); D.mode = true; yield return W(1.5f); D.mode = false; Check("and back again", !Difficulty.Easier); yield return W(1);
+            // it walks past the ledge, once in each mode
+            for (int e = 0; e < 2; e++)
+            {
+                Difficulty.Easier = e == 1; R.beat = 4; Stand(-14.9f, 1.5f, 90); Lantern.I.SetStop(0); int r0 = Count("dredged_rattle"), a0 = Count("dredged_ebb"), d0 = R.deaths; float t = 0, t1 = -1, t2 = -1, tn = -1, gone = -1, d1 = 0, dmin = 99; B.Warp(new Vector3(-3.5f, 0, 3.2f), 270); B.Send(new Vector3(-9.2f, 0, 4.4f), new Vector3(-11.5f, 0, 4.6f), new Vector3(-13.6f, 0, 3.2f), new Vector3(-13.8f, 0, 1.6f), new Vector3(-13.75f, 0, -.8f), new Vector3(-9.6f, 0, -3.6f), new Vector3(-5.6f, 0, -3.1f), new Vector3(0, 0, 0), new Vector3(4, 0, 2));
+                while (t < 75 && R.deaths == d0 && gone < 0) { t += Time.deltaTime; float d = Vector3.Distance(B.transform.position, P.Feet); dmin = Mathf.Min(dmin, d); if (F.Level >= 1 && t1 < 0) { t1 = t; d1 = d; } if (F.Level == 2 && t2 < 0) t2 = t; if (t1 >= 0 && t > t1 + 1.2f && Lantern.I.closed < .1f) Lantern.I.SetStop(2); if (e == 0 && d < 4.5f && Lantern.I.closed < .1f) Lantern.I.SetStop(2); if (d < 2.6f && tn < 0) tn = t; if (tn >= 0 && (e == 1 ? F.Level == 0 : d > 8)) gone = t; yield return null; }
+                int r = Count("dredged_rattle") - r0, a = Count("dredged_ebb") - a0; Log($"{(e == 1 ? "easier" : "original")}: warned at {t1:0.0} s ({d1:0.0} m), close at {t2:0.0} s, within reach at {tn:0.0} s, nearest {dmin:0.00} m, gone at {gone:0.0} s, rattles {r}, all-clears {a}");
+                if (e == 0) Check("original mode never warns", r == 0 && a == 0 && F.Level == 0); else { Check("at least 5 s to shut the lamp", t1 >= 0 && tn - t1 > 5); Check("at least 2 s to stand still", t2 >= 0 && tn - t2 > 2); Check("keeps rattling while it is there", r >= 5); Check("one all-clear when it has gone", a == 1 && gone > 0); } Check("shut lamp and standing still is survived", R.deaths == d0); if (R.deaths > d0) yield return W(7);
+            }
+            // original mode: with it right beside you, the new parts must not draw a random number, make a noise or touch the creature
+            Difficulty.Easier = false; yield return W(3); Stand(-14.9f, 1.5f, 90); B.Warp(new Vector3(-13.6f, 0, 1.5f), 270); yield return null; { var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var u = typeof(Forewarning).GetMethod("Update", bf); var v = typeof(ModeBoard).GetMethod("Update", bf); string Now() => JsonUtility.ToJson(Random.state) + B.alert + B.state + B.transform.position + B.lastHeard + NoiseBus.PlayerPeak + Sfx.Log.Count; string s0 = Now(); for (int i = 0; i < 500; i++) { u.Invoke(F, null); v.Invoke(M, null); } string s1 = Now(); if (s0 != s1) Log("before " + s0 + " after " + s1); Check("original mode: creature, noise and chance untouched", s0 == s1); Check("original mode: no warning, microphone as before", F.Level == 0 && !F.Sounding); }
+            Difficulty.Easier = true;
+            // a wall between you, and the last chase
+            Stand(-8.6f, .5f, 90); B.Warp(new Vector3(-5.2f, 0, .5f), 90); yield return W(.7f); float flat = Vector3.Distance(B.transform.position, P.Feet); Log($"through the wall {flat:0.0} m, on foot {F.Reach:0.0} m, level {F.Level}"); Check("a wall counts", F.Reach > flat + 1 && F.Level < 2);
+            Stand(-3, 2, 90); B.Warp(new Vector3(3, 0, 2), 0); yield return W(.6f); Check("level is up before the chase", F.Level > 0); B.chase = true; yield return W(.2f); Check("silent in the last chase", F.Level == 0); B.Warp(new Vector3(4, 0, -4), 0);
         }
         IEnumerator Loud()
         {   // someone who never read the sign

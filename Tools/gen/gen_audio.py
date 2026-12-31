@@ -105,5 +105,13 @@ def g_amb():
     air = noise(s, 90, 520, 1)*(.25+.6*lp_env(s, .35))+noise(s, 500, 1500, 2)*.05*lp_env(s, .6)
     save("amb_drone", d/np.abs(d).max()*.65+air*.45, .7, loop=3.)
     s = 16.; b = bubbles(s, 260, 700, 3200, np.ones(int(s*SR)), .2)+noise(s, 700, 5200, 1)*.10; save("rain_trickle", b, .6, loop=1.)
-G = dict(water=g_water, water2=g_water2, hard=g_hard, creature=g_creature, amb=g_amb)
+def g_warn():                                                                       # easier mode: it shakes its bones as it comes near
+    for i in range(3):
+        b = np.zeros(int(1.1*SR))
+        for q in range(3):                                                          # three shakes, so it is never mistaken for its clicking
+            t0 = q*.28; e = t0+.17
+            while t0 < e: add(b, modes([R.uniform(1900, 2700), R.uniform(3400, 4300), 5900], [.009, .006, .004], [1, .8, .5], .06), t0, R.uniform(.55, 1)); add(b, clack(R.uniform(620, 900), 4, .012, .06), t0, .35); t0 += R.uniform(.013, .021)
+        save(f"dredged_rattle_{i}", b, .85)
+    s = 2.4; save("dredged_ebb", noise(s, 220, 1500, 1)*hump(s, .22, 1.3)+.35*voice(s, lambda u: 70-22*u, [(330, 90, 1), (800, 140, .5)], 1., .06, .4)*hump(s, .3, 1.), .75, .05, .4)
+G = dict(warn=g_warn, water=g_water, water2=g_water2, hard=g_hard, creature=g_creature, amb=g_amb)
 for k in [a for a in sys.argv if a in G]: R = np.random.default_rng(sum(map(ord, k))); G[k](); print("audio", k)

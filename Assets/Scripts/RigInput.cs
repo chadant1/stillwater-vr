@@ -11,7 +11,7 @@ namespace Stillwater
         public Vector3 headPos = new Vector3(0, 1.65f, 0); public Quaternion headRot = Quaternion.identity;
         public Vector3[] pos = { new Vector3(-.2f, 1.2f, .3f), new Vector3(.2f, 1.2f, .3f) }; public Quaternion[] rot = { Quaternion.identity, Quaternion.identity };
         public float[] grip = new float[2], trig = new float[2]; public bool[] prim = new bool[2];
-        public Vector2 move; public float turn; public bool crouch;
+        public Vector2 move; public float turn; public bool crouch, mode;      // mode: held to switch between original and easier
     }
     public interface IRigDriver { void Read(RigState s, float dt); void Pulse(int hand, float amp, float dur); }
 
@@ -46,17 +46,18 @@ namespace Stillwater
             InputDevices.GetDeviceAtXRNode(XRNode.LeftHand).TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out s.move);
             var R = InputDevices.GetDeviceAtXRNode(XRNode.RightHand); R.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis, out var t); s.turn = t.x;
             R.TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool c); if (c && !crouchWas) s.crouch = !s.crouch; crouchWas = c;
+            if (!InputDevices.GetDeviceAtXRNode(XRNode.LeftHand).TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out s.mode)) s.mode = false;
         }
         public void Pulse(int h, float a, float d) { var x = InputDevices.GetDeviceAtXRNode(Node[h]); if (x.isValid) x.SendHapticImpulse(0, Mathf.Clamp01(a), d); }
     }
 
     /// Mouse and keyboard stand-in, so the level can be played and tested without a headset.
     /// WASD wade, Shift faster, Ctrl slower, C crouch, Q lantern in/out of hand, R shutter, Space raise hands,
-    /// F take/throw stone, G sounding line (hold), E hold the wheel / touch a marker.
+    /// F take/throw stone, G sounding line (hold), E hold the wheel / touch a marker, M (hold) original or easier mode.
     public class DesktopDriver : IRigDriver
     {
         public float yaw, pitch; public bool scripted;           // scripted = driven by the automated playtest
-        public Vector2 move; public float speed = 0.6f; public bool raise, reach, plumb, crouch; public Vector3 reachTarget; public float reachAngle;
+        public Vector2 move; public float speed = 0.6f; public bool raise, reach, plumb, crouch, mode; public Vector3 reachTarget; public float reachAngle;
         Vector3[] cur = { new Vector3(-.25f, -.42f, .32f), new Vector3(.25f, -.42f, .32f) }; float[] grip = new float[2], trig = new float[2];
         readonly Queue<(int hand, Vector3 local, float grip, float trig, float time)> seq = new Queue<(int, Vector3, float, float, float)>(); float seqT; bool holdL, holdR;
         public bool Busy => seq.Count > 0;
@@ -77,9 +78,9 @@ namespace Stillwater
                 move = new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0));
                 speed = k.leftShiftKey.isPressed ? 1f : k.leftCtrlKey.isPressed ? 0.3f : 0.6f; if (k.cKey.wasPressedThisFrame) crouch = !crouch; raise = k.spaceKey.isPressed;
                 if (!Busy) { if (k.qKey.wasPressedThisFrame) ToggleLantern(); if (k.rKey.wasPressedThisFrame) Shutter(); if (k.fKey.wasPressedThisFrame) Throw(); }
-                plumb = k.gKey.isPressed; reach = k.eKey.isPressed; if (reach) { reachAngle += dt * 95; Aim(); }
+                mode = k.mKey.isPressed; plumb = k.gKey.isPressed; reach = k.eKey.isPressed; if (reach) { reachAngle += dt * 95; Aim(); }
             }
-            s.headRot = Quaternion.Euler(pitch, yaw, 0); s.headPos = new Vector3(0, 1.65f, 0); s.move = Vector2.ClampMagnitude(move, 1) * speed; s.turn = 0; s.crouch = crouch;
+            s.headRot = Quaternion.Euler(pitch, yaw, 0); s.headPos = new Vector3(0, 1.65f, 0); s.move = Vector2.ClampMagnitude(move, 1) * speed; s.turn = 0; s.crouch = crouch; s.mode = mode;
             Quaternion body = Quaternion.Euler(0, yaw, 0);
             for (int i = 0; i < 2; i++)
             {

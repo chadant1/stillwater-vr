@@ -24,6 +24,15 @@ A playable build of Section 2. This file records what changed from the original 
 | Death | The water rises over your view. A skull is added to the entry ledge each time | Your view is never dragged, which avoids motion sickness. |
 | Exit ends at a beacon | The beacon lights, then every flame dies | See for yourself. |
 
+## Easier mode
+
+It is a layer on top, not a second tuning. `Forewarning.cs` only reads where the creature is and makes a noise about it; nothing in `Dredged.cs` knows which mode is on. In the original mode it does nothing at all.
+
+- Distance is how far the creature would have to travel, so one on the other side of a wall does not set it off.
+- Under 8 m it rattles, about every 2.6 seconds. The gap shrinks to about 1.2 seconds when it is beside you. Under 5.5 m counts as close.
+- It is silent in the last chase.
+- While a warning plays, the microphone ignores more of the headset's own sound, so the rattle cannot give you away.
+
 ## The six beats
 
 1. **Reveal.** Dry ledge. Through the bars it freezes each time a drip lands.
@@ -42,5 +51,6 @@ A playable build of Section 2. This file records what changed from the original 
 | How well it hears, how fast it forgets | `Update` in `Dredged.cs`, `Perceived` in `NoiseBus.cs` |
 | How long it hesitates after losing you | `calm` in `Dredged.cs` |
 | Its speed in each state | the `switch` in `Dredged.cs` |
+| Easier mode: when it starts to rattle, and when it counts as close | `near` and `close` on `Forewarning` in the scene |
 | Wheel turns needed | `Valve.total` in the scene, in degrees |
 | Level shape | `rooms()` in `Tools/gen/gen_level.py` |
