@@ -8,22 +8,33 @@ namespace Stillwater
         public static Lantern I; public Transform shutter; public Light beam, fill; public Renderer flame, lens; public bool lit = true;
         public float closed; float target, swingT, flick = 1, relight, strikeT, slideSnd; int stop, holder = -1, slideHand = -1; float slideY; Vector3 up = Vector3.up, vel, was; AudioSource hiss; MaterialPropertyBlock mb; float gutter;
         static readonly float[] Stops = { 0, .82f, 1 };
-        public bool Held => holder >= 0; public float Heat => lit ? 1 - closed : 0; public Vector3 Flame => transform.position + transform.up * .09f;
+        public bool Held => holder >= 0; public int Holder => holder;
+        /// It hangs on the side of the hand that used it last, so neither hand has to reach across.
+        public float Side { get; private set; } = -1; float sideX = -1;
+        Vector3 Rest(PlayerRig P) { Vector3 r = PlayerRig.LanternRest; r.x = Mathf.Abs(r.x) * sideX; return P.BodyPoint(r); }
+        /// Is a hand closer to the hanging lantern than to the hip gear it was about to take?
+        public bool Claims(Vector3 h, float other) => holder < 0 && Vector3.Distance(h, transform.position + transform.up * .12f) < Mathf.Min(other, .23f);
+        void Take(int i, PlayerRig P) { if (holder >= 0) P.holding[holder] = null; holder = i; Side = i == 0 ? -1 : 1; P.holding[i] = this; P.Rumble(i, .4f); }
+        public float Heat => lit ? 1 - closed : 0; public Vector3 Flame => transform.position + transform.up * .09f;
         void Awake() { I = this; mb = new MaterialPropertyBlock(); }
         void Start() { hiss = Sfx.I.Loop("lantern_hiss", transform, Vector3.zero, .10f, .3f); }
-        public void Restore() { lit = true; stop = 0; target = 0; holder = -1; }
+        public void Restore()
+        {
+            var P = PlayerRig.I; for (int i = 0; i < 2; i++) if (P && (P.holding[i] == (object)this || P.holding[i] == (object)shutter)) P.holding[i] = null;      // or that hand could never pick anything up again
+            lit = true; stop = 0; target = 0; relight = 0; holder = slideHand = -1;
+        }
         public void SetStop(int s) { stop = s; target = Stops[s]; Sfx.I.Play("shutter", transform.position, .45f, 1, .5f); NoiseBus.Emit(transform.position, .10f); }
         void LateUpdate()
         {
-            var P = PlayerRig.I; if (!P) return; float dt = Mathf.Max(Time.deltaTime, 1e-4f); Vector3 rest = P.BodyPoint(PlayerRig.LanternRest);
+            var P = PlayerRig.I; if (!P) return; float dt = Mathf.Max(Time.deltaTime, 1e-4f); sideX = Mathf.MoveTowards(sideX, Side, dt * 5); Vector3 rest = Rest(P);
             for (int i = 0; i < 2; i++)
             {
                 Vector3 h = P.hands[i].position; float dBail = Vector3.Distance(h, transform.position + transform.up * .23f), dKnob = Vector3.Distance(h, shutter.position + transform.up * .09f + transform.forward * .06f), dAny = Vector3.Distance(h, transform.position + transform.up * .12f);
                 if (holder == i) { if (P.trigDown[i]) { if (lit) SetStop((stop + 1) % 3); } if (P.gripUp[i]) { holder = -1; P.holding[i] = null; Sfx.I.Play("shutter", transform.position, .15f, 1.5f, .5f); } }
-                else if (P.gripDown[i] && P.holding[i] == null && dAny < .20f)
+                else if (P.gripDown[i] && P.holding[i] == null && (dAny < .23f || holder >= 0 && dBail < .20f))
                 {
                     if (holder >= 0 && dKnob < .13f && dKnob < dBail) { slideHand = i; slideY = Vector3.Dot(h, transform.up) - target * .10f; P.holding[i] = shutter; }
-                    else if (holder < 0) { holder = i; P.holding[i] = this; P.Rumble(i, .4f); }
+                    else Take(i, P);      // from the chest, or straight out of the other hand
                 }
                 else if (holder < 0 && P.trigDown[i] && P.holding[i] == null && dAny < .24f && lit) SetStop((stop + 1) % 3);
                 if (slideHand == i)

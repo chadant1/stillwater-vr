@@ -15,7 +15,7 @@ namespace Stillwater
         IEnumerator Start()
         {
             Time.captureDeltaTime = mode == "shots" ? 1f / 72 : 1f / 48; Random.InitState(5); dir = Path.GetFullPath("../shots"); Directory.CreateDirectory(dir); yield return null; yield return null; P = PlayerRig.I; D = P.desk; D.scripted = true; if (mode != "shots") FindFirstObjectByType<WaterMirror>().enabled = false; R = Director.I; B = Dredged.I; L = LevelMap.I; t0 = Time.time; B.Hunts += w => Log($"HUNT: {w}, player {P.HeadPos}, surge {R.Surging}");
-            IEnumerator run = mode == "shots" ? Shots() : mode == "loud" ? Loud() : mode == "a" ? PartA() : mode == "b" ? PartB() : mode == "c" ? PartC() : Run(); 
+            IEnumerator run = mode == "shots" ? Shots() : mode == "loud" ? Loud() : mode == "hands" ? HandsTest() : mode == "a" ? PartA() : mode == "b" ? PartB() : mode == "c" ? PartC() : Run(); 
             while (true) { object c; try { if (!run.MoveNext()) break; c = run.Current; } catch (System.Exception e) { Debug.LogException(e); fails++; Log("FAIL exception " + e.Message); break; } yield return c; }
             Log(fails == 0 ? "RESULT PASS" : "RESULT FAIL " + fails); EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -79,6 +79,32 @@ namespace Stillwater
             for (int k = 0; k < 6 && P.HeadPos.x < 17.6f; k++) { if (R.deaths > dw) { dw = R.deaths; yield return W(6); } yield return Go(new Vector3(18.35f, 0, 9f), 1f, false, .25f); if (P.HeadPos.x < 17.6f) while (!R.Surging) yield return null; }
             Check("reached the beacon", P.HeadPos.x > 17.6f); Log($"creature at {B.transform.position} {B.state}"); Check("chase happened", R.beat == 6); yield return W(5); Check("creature could not follow", B.transform.position.x < 17.4f && P.frozen == false); Log($"now {B.state} at {B.transform.position}");
             yield return Touch(Marker.All.Find(m => m.final).transform.position); float t = 0; while (R.Ended != "complete" && t < 25) { t += Time.deltaTime; yield return null; } Check("ending plays", R.Ended == "complete"); Log($"total deaths {R.deaths}, surges {R.surges}, trace {B.Trace}, haptics {PlayerRig.PulseLog:0.0}, sounds {Sfx.Log.Count}");
+        }
+        /// two free hands in body space, driven like real controllers
+        class TwoHands : IRigDriver
+        {
+            public Vector3[] at = { new Vector3(-.3f, -.3f, .45f), new Vector3(.3f, -.3f, .45f) }; public float[] grip = new float[2], trig = new float[2];
+            public void Read(RigState s, float dt) { s.headPos = new Vector3(0, 1.65f, 0); s.headRot = Quaternion.identity; s.move = Vector2.zero; s.turn = 0; for (int i = 0; i < 2; i++) { s.pos[i] = Vector3.MoveTowards(s.pos[i], s.headPos + at[i], dt * 2.5f); s.rot[i] = Quaternion.Euler(-70, 0, 0); s.grip[i] = grip[i]; s.trig[i] = trig[i]; } }
+            public void Pulse(int hand, float amp, float dur) { }
+        }
+        IEnumerator HandsTest()
+        {
+            var H = new TwoHands(); var A = Lantern.I; P.driver = H; yield return W(2); Vector3 free(int i) => new Vector3(i == 0 ? -.3f : .3f, -.25f, .45f); Vector3 chest() { var r = PlayerRig.LanternRest; r.x = Mathf.Abs(r.x) * A.Side; return hip(r); }
+            IEnumerator To(int i, Vector3 v) { H.at[i] = v; yield return W(.6f); } IEnumerator Grip(int i, float g) { H.grip[i] = g; yield return W(.25f); } Vector3 local(Vector3 w) => Quaternion.Inverse(P.transform.rotation) * (w - P.HeadPos); Vector3 hip(Vector3 v) => local(P.BodyPoint(v)); float across() => (Quaternion.Inverse(P.BodyRot) * (A.transform.position - P.HeadPos)).x;
+            for (int h = 1; h >= 0; h--)
+            {
+                string n = h == 0 ? "left" : "right", m = h == 0 ? "right" : "left"; int o = 1 - h;
+                yield return To(h, chest()); yield return Grip(h, 1); Check(n + " hand takes it from the chest", A.Holder == h); yield return To(h, free(h)); Check(n + " hand carries it", Vector3.Distance(A.transform.position, P.hands[h].position) < .3f);
+                H.trig[h] = 1; yield return W(.2f); H.trig[h] = 0; yield return W(.3f); Check(n + " trigger works the sleeve", A.closed > .5f); A.SetStop(0); yield return W(.3f);
+                yield return To(o, local(P.hands[h].position) + new Vector3(0, .02f, .03f)); yield return Grip(o, 1); Check(m + " hand takes it out of the " + n, A.Holder == o && P.holding[h] == null); yield return Grip(h, 0); yield return To(h, free(h)); Check("still in the " + m + " hand after the " + n + " lets go", A.Holder == o);
+                yield return Grip(o, 0); yield return To(o, free(o)); yield return W(.5f); Check("hangs on the " + m + " side", A.Holder < 0 && Mathf.Sign(across()) == (o == 0 ? -1 : 1) && P.holding[o] == null);
+            }
+            // the sleeve knob still belongs to the free hand
+            yield return To(0, chest()); yield return Grip(0, 1); yield return To(0, new Vector3(-.1f, -.2f, .45f)); yield return W(.6f); yield return To(1, local(A.shutter.position + A.transform.up * .09f + A.transform.forward * .06f)); yield return Grip(1, 1); Check("other hand slides the sleeve, does not steal it", A.Holder == 0 && P.holding[1] == (object)A.shutter); yield return Grip(1, 0); yield return To(1, free(1));
+            // dying with it in hand
+            A.Restore(); yield return Grip(0, 0); yield return W(.5f); Check("hands are empty after dying with it", P.holding[0] == null && P.holding[1] == null); yield return To(0, chest()); yield return Grip(0, 1); Check("same hand can take it again", A.Holder == 0); yield return Grip(0, 0); yield return To(0, free(0));
+            // hip gear is still reachable from both sides
+            for (int side = 0; side < 2; side++) { A.Restore(); yield return To(side, chest()); if (A.Side != (side == 0 ? -1 : 1)) { yield return Grip(side, 1); yield return Grip(side, 0); yield return W(.6f); } int c = StonePouch.I.count; yield return To(0, hip(PlayerRig.StoneRest)); yield return Grip(0, 1); Check("pebble with lantern on side " + side, StonePouch.I.count == c - 1 || P.holding[0] is Floater); yield return Grip(0, 0); yield return To(0, free(0)); yield return To(1, hip(PlayerRig.ReelRest)); yield return Grip(1, 1); Check("sounding line with lantern on side " + side, P.holding[1] == (object)PlumbLine.I); yield return Grip(1, 0); yield return To(1, free(1)); }
         }
         IEnumerator Loud()
         {   // someone who never read the sign

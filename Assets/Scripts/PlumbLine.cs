@@ -13,7 +13,7 @@ namespace Stillwater
             for (int i = 0; i < 2; i++)
             {
                 if (holder == i) { if (P.gripUp[i]) { holder = -1; P.holding[i] = null; } else { pay = P.s.trig[i] > .08f ? P.s.trig[i] * 1.5f : P.s.prim[i] ? -1.4f : 0; } }
-                else if (holder < 0 && P.gripDown[i] && P.holding[i] == null && Vector3.Distance(P.hands[i].position, P.BodyPoint(PlayerRig.ReelRest)) < .19f) { holder = i; P.holding[i] = this; P.Rumble(i, .3f); }
+                else if (holder < 0 && P.gripDown[i] && P.holding[i] == null && Vector3.Distance(P.hands[i].position, P.BodyPoint(PlayerRig.ReelRest)) < .19f && !Lantern.I.Claims(P.hands[i].position, Vector3.Distance(P.hands[i].position, P.BodyPoint(PlayerRig.ReelRest)))) { holder = i; P.holding[i] = this; P.Rumble(i, .3f); }
             }
             if (holder >= 0) { transform.SetPositionAndRotation(P.hands[holder].position, P.hands[holder].rotation); } else { transform.SetPositionAndRotation(P.BodyPoint(PlayerRig.ReelRest), P.BodyRot); pay = len > .13f ? -3 : 0; }
             if (bottom && pay > 0) pay = 0; len = Mathf.Clamp(len + pay * dt, .12f, 3.4f); if (Mathf.Abs(pay) > .05f) { tick += Mathf.Abs(pay) * dt; if (tick > .125f) { tick = 0; Sfx.I.Play("reel_tick", transform.position, .12f, 1, .4f); if (holder >= 0) P.Rumble(holder, .25f); } }

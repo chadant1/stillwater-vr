@@ -92,7 +92,7 @@ namespace Stillwater.EditorTools
             var android = NamedBuildTarget.Android;
             PlayerSettings.companyName = "Stillwater";
             PlayerSettings.productName = "Stillwater";
-            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.bundleVersion = "0.1.1"; PlayerSettings.Android.bundleVersionCode = 2;
             PlayerSettings.SetApplicationIdentifier(android, PackageId);
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);

@@ -4,7 +4,7 @@ A stealth-horror level for Meta Quest 3. Something blind lives in the flooded os
 
 ![It listens at your eye level](Screenshots/e_listening.png)
 
-> **Early build, not yet tested on a headset.** An automated player finishes the level in the Unity editor, but nobody has played it on a real Quest. Frame rate, controller feel, microphone and sound are unchecked. Please [open an issue](../../issues) and say how it runs.
+> **Early build, only briefly tested on a headset.** It runs on Quest 3, at about 70 of 72 fps so far. An automated player finishes the level in the Unity editor, but a full playthrough on a headset is not confirmed yet. Please [open an issue](../../issues) and say how it runs.
 
 ## Play it
 
@@ -33,7 +33,8 @@ Use headphones, stand if you can, and clear about 2 x 2 m. If you sit, the game 
 |---|---|
 | Left stick | Wade. A light push is quiet. |
 | Right stick | Snap turn |
-| Grip at your chest | Take the lantern. Let go anywhere and it returns to your chest. |
+| Grip at your chest, either hand | Take the lantern. Let go anywhere and it returns to your chest, on the side of the hand that held it. |
+| Other hand's grip at the handle | Pass the lantern to that hand |
 | Trigger, holding the lantern or near it | Sleeve: open, slit, shut |
 | Other hand's grip on the sleeve knob | Slide the sleeve by hand. Slow is quieter. |
 | Hold trigger at a drowned lantern | Relight it, about 2 seconds |
